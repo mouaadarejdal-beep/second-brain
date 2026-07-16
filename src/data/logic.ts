@@ -1,12 +1,12 @@
 // Pure domain logic — everything derivable is derived here, never stored.
 
 import { addDays } from '../lib/dates'
-import type { Attachment, DailyLog, Idea, Mood, Tag, Task } from './types'
+import type { Attachment, DailyLog, Idea, Mood, Project, ProjectStep, Routine, Tag, Task } from './types'
 
 export interface Completion {
   total: number
   done: number
-  /** null = no tasks scheduled that day ("no data", never "100%"). */
+  /** null = nothing to count ("no data", never "100%"). */
   pct: number | null
 }
 
@@ -23,17 +23,24 @@ export function tasksOn(tasks: Task[], key: string): Task[] {
     .sort((a, b) => Number(a.done) - Number(b.done) || a.created_at.localeCompare(b.created_at))
 }
 
-export function ideasOn(ideas: Idea[], key: string): Idea[] {
+/** Ideas that belong to a calendar day: planned for it, or captured on it. */
+export function ideasForDay(ideas: Idea[], key: string): Idea[] {
   return ideas
-    .filter((i) => i.captured_date === key)
+    .filter((i) => !i.archived_at && (i.scheduled_date === key || i.captured_date === key))
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
 }
 
-/** Un-converted ideas, newest first. */
+/** The inbox: everything not archived — converted/scheduled ideas stay put. */
 export function inboxIdeas(ideas: Idea[]): Idea[] {
   return ideas
-    .filter((i) => !i.converted_task_id)
+    .filter((i) => !i.archived_at)
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
+}
+
+export function archivedIdeas(ideas: Idea[]): Idea[] {
+  return ideas
+    .filter((i) => i.archived_at)
+    .sort((a, b) => (b.archived_at ?? '').localeCompare(a.archived_at ?? ''))
 }
 
 export function logFor(logs: DailyLog[], key: string): DailyLog | undefined {
@@ -72,29 +79,38 @@ export function bestStreak(reflected: ReadonlySet<string>): number {
   return best
 }
 
-/** Calendar day markers: distinct tag colors of the day's items, capped at 3. */
-export function dayMarkers(
+export interface DayMarkers {
+  colors: string[]
+  extra: number
+  count: number
+}
+
+function markersFrom(items: { tag_id: string | null }[], tags: Tag[]): DayMarkers {
+  const byId = new Map(tags.map((t) => [t.id, t.color]))
+  const colors: string[] = []
+  for (const item of items) {
+    const color = item.tag_id ? byId.get(item.tag_id) : undefined
+    if (color && !colors.includes(color)) colors.push(color)
+  }
+  // untagged items still deserve a presence marker
+  if (colors.length === 0 && items.length > 0) colors.push('var(--muted)')
+  return { colors: colors.slice(0, 3), extra: Math.max(0, colors.length - 3), count: items.length }
+}
+
+/**
+ * Calendar markers, tasks and ideas kept apart so each kind renders its own
+ * way (filled dots = tasks, hollow rings = ideas).
+ */
+export function dayItemMarkers(
   tasks: Task[],
   ideas: Idea[],
   key: string,
   tags: Tag[],
-): { colors: string[]; extra: number; count: number; untagged: boolean } {
-  const items = [
-    ...tasks.filter((t) => t.scheduled_date === key),
-    ...ideas.filter((i) => i.captured_date === key),
-  ]
-  const byId = new Map(tags.map((t) => [t.id, t.color]))
-  const colors: string[] = []
-  let untagged = false
-  for (const item of items) {
-    const color = item.tag_id ? byId.get(item.tag_id) : undefined
-    if (!color) {
-      untagged = true
-      continue
-    }
-    if (!colors.includes(color)) colors.push(color)
+): { tasks: DayMarkers; ideas: DayMarkers } {
+  return {
+    tasks: markersFrom(tasks.filter((t) => t.scheduled_date === key), tags),
+    ideas: markersFrom(ideasForDay(ideas, key), tags),
   }
-  return { colors: colors.slice(0, 3), extra: Math.max(0, colors.length - 3), count: items.length, untagged }
 }
 
 /** Build the task an idea converts into; the tag travels with it. */
@@ -107,8 +123,49 @@ export function ideaToTask(idea: Idea, scheduledDate: string, nowIso: string, id
     done: false,
     done_at: null,
     tag_id: idea.tag_id,
+    routine_id: null,
     created_at: nowIso,
   }
+}
+
+/** Morning split: routine instances vs day-specific focus tasks. */
+export function splitTodayTasks(tasks: Task[]): { routineTasks: Task[]; focusTasks: Task[] } {
+  return {
+    routineTasks: tasks.filter((t) => t.routine_id),
+    focusTasks: tasks.filter((t) => !t.routine_id),
+  }
+}
+
+/** Active routines that have no materialized task for the given day yet. */
+export function routinesDue(routines: Routine[], tasks: Task[], today: string): Routine[] {
+  return routines.filter(
+    (r) => r.active && !tasks.some((t) => t.routine_id === r.id && t.scheduled_date === today),
+  )
+}
+
+export function projectSteps(steps: ProjectStep[], projectId: string): ProjectStep[] {
+  return steps
+    .filter((s) => s.project_id === projectId)
+    .sort((a, b) => a.position - b.position || a.created_at.localeCompare(b.created_at))
+}
+
+export function projectProgress(steps: ProjectStep[], projectId: string): Completion {
+  const own = steps.filter((s) => s.project_id === projectId)
+  const done = own.filter((s) => s.done).length
+  return { total: own.length, done, pct: own.length ? Math.round((done / own.length) * 100) : null }
+}
+
+export function activeProjects(projects: Project[]): Project[] {
+  return projects
+    .filter((p) => p.status === 'active' && !p.archived_at)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+}
+
+/** Done or archived — the full planning history, most recent first. */
+export function projectHistory(projects: Project[]): Project[] {
+  return projects
+    .filter((p) => p.status === 'done' || p.archived_at)
+    .sort((a, b) => (b.archived_at ?? b.created_at).localeCompare(a.archived_at ?? a.created_at))
 }
 
 export function moodCounts(logs: DailyLog[]): Record<Mood, number> {
@@ -142,7 +199,7 @@ export function attachmentsForDay(
   const out: { att: Attachment; label: string }[] = []
   for (const t of tasks.filter((x) => x.scheduled_date === key))
     for (const att of attachmentsFor(atts, 'task', t.id)) out.push({ att, label: t.title })
-  for (const i of ideas.filter((x) => x.captured_date === key))
+  for (const i of ideasForDay(ideas, key))
     for (const att of attachmentsFor(atts, 'idea', i.id)) out.push({ att, label: i.content })
   return out
 }

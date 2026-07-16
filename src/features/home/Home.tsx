@@ -2,17 +2,18 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { AttachmentStrip } from '../../components/Attachments'
 import { ConfettiBurst } from '../../components/Confetti'
-import { IconCheck, IconClip, IconFlame, IconPencil, IconTrash } from '../../components/Icons'
-import { MonthGrid } from '../../components/MonthGrid'
+import { IconCheck, IconClip, IconFlame, IconPencil, IconRepeat, IconTrash } from '../../components/Icons'
 import { Ring } from '../../components/Ring'
 import { TagDot } from '../../components/TagBits'
 import { useToast } from '../../components/toast-context'
 import { useData } from '../../data/data-context'
-import { attachmentsFor, completionFor, currentStreak, logFor, reflectedSet, tasksOn } from '../../data/logic'
+import { attachmentsFor, completionFor, currentStreak, logFor, reflectedSet, splitTodayTasks, tasksOn } from '../../data/logic'
 import type { Task } from '../../data/types'
 import { MOODS } from '../../data/types'
-import { dateKey, humanDate, isEvening, monthLabel, monthOf, parseKey } from '../../lib/dates'
+import { dateKey, humanDate, isEvening } from '../../lib/dates'
 import { useNow } from '../../lib/useNow'
+import { HomeCalendar } from './HomeCalendar'
+import { ManageRoutinesButton, RoutineManager } from './Routines'
 
 function greeting(d: Date): string {
   const h = d.getHours()
@@ -155,57 +156,15 @@ function ReflectionCard({ today }: { today: string }) {
   )
 }
 
-function ChainGrid({ today }: { today: string }) {
-  const { snap } = useData()
-  const { year, month } = monthOf(today)
-  const reflected = reflectedSet(snap.logs)
-
-  return (
-    <section className="card">
-      <header className="card-head">
-        <h2>Don’t break the chain</h2>
-        <span className="mono muted">{monthLabel(year, month)}</span>
-      </header>
-      <MonthGrid
-        year={year}
-        month={month}
-        renderDay={(key) => {
-          const comp = completionFor(snap.tasks, key)
-          const hasReflection = reflected.has(key)
-          const label = `${humanDate(key)} — ${comp.pct === null ? 'no tasks' : `${comp.pct}% done`}${hasReflection ? ' · reflected' : ''}`
-          return (
-            <div
-              className={`chain-cell${key === today ? ' is-today' : ''}`}
-              style={
-                comp.pct !== null
-                  ? { background: `color-mix(in srgb, var(--flame) ${14 + Math.round(comp.pct * 0.56)}%, transparent)` }
-                  : undefined
-              }
-              role="img"
-              aria-label={label}
-              title={label}
-            >
-              <span className="mono">{parseKey(key).getDate()}</span>
-              {hasReflection ? <i className="chain-dot" /> : null}
-            </div>
-          )
-        }}
-      />
-      <p className="legend muted">
-        <span className="legend-swatch" /> daily completion · <i className="chain-dot inline" /> reflected
-      </p>
-    </section>
-  )
-}
-
 export function Home() {
   const { snap } = useData()
   const now = useNow(30_000)
   const today = dateKey(now)
 
   const comp = completionFor(snap.tasks, today)
-  const tasks = tasksOn(snap.tasks, today)
+  const { routineTasks, focusTasks } = splitTodayTasks(tasksOn(snap.tasks, today))
   const streak = currentStreak(reflectedSet(snap.logs), today)
+  const [manageOpen, setManageOpen] = useState(false)
 
   // Confetti when today first reaches 100% (never on initial load).
   const [burst, setBurst] = useState(0)
@@ -250,25 +209,46 @@ export function Home() {
 
       <section className="card">
         <header className="card-head">
-          <h2>Tasks</h2>
-          {comp.total > 0 ? (
-            <span className="mono muted">
-              {comp.done}/{comp.total}
-            </span>
-          ) : null}
+          <h2>
+            <IconRepeat size={15} /> Routines
+          </h2>
+          <ManageRoutinesButton open={manageOpen} onToggle={() => setManageOpen((v) => !v)} />
         </header>
-        {tasks.length === 0 ? (
-          <p className="muted">Nothing scheduled. Add one above, or plan ahead from the calendar.</p>
+        {manageOpen ? <RoutineManager /> : null}
+        {routineTasks.length === 0 ? (
+          manageOpen ? null : (
+            <p className="muted small">The same every morning — add your daily habits via Manage.</p>
+          )
         ) : (
           <ul className="task-list">
-            {tasks.map((t) => (
+            {routineTasks.map((t) => (
               <TaskRow key={t.id} task={t} />
             ))}
           </ul>
         )}
       </section>
 
-      <ChainGrid today={today} />
+      <section className="card">
+        <header className="card-head">
+          <h2>Today’s focus</h2>
+          {focusTasks.length > 0 ? (
+            <span className="mono muted">
+              {focusTasks.filter((t) => t.done).length}/{focusTasks.length}
+            </span>
+          ) : null}
+        </header>
+        {focusTasks.length === 0 ? (
+          <p className="muted">Fresh every morning — fill it above, or plan ahead from the calendar below.</p>
+        ) : (
+          <ul className="task-list">
+            {focusTasks.map((t) => (
+              <TaskRow key={t.id} task={t} />
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <HomeCalendar today={today} />
       <ConfettiBurst fireKey={burst} />
     </div>
   )

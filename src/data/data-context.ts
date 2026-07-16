@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { Attachment, Idea, Mood, Snapshot, Tag, Task } from './types'
+import type { Attachment, Idea, Mood, Project, ProjectStep, Routine, Snapshot, Tag, Task } from './types'
 import { emptySnapshot } from './types'
 
 export interface DataApi {
@@ -18,6 +18,23 @@ export interface DataApi {
   updateIdea(id: string, patch: Partial<Idea>): void
   removeIdea(idea: Idea): void
   convertIdea(idea: Idea, scheduledDate: string): void
+
+  addRoutine(title: string, tagId: string | null): void
+  updateRoutine(id: string, patch: Partial<Routine>): void
+  removeRoutine(id: string): void
+
+  addProject(input: {
+    name: string
+    description?: string | null
+    tag_id?: string | null
+    target_date?: string | null
+    idea_id?: string | null
+  }): void
+  updateProject(id: string, patch: Partial<Project>): void
+  removeProject(id: string): void
+  addStep(projectId: string, title: string): void
+  updateStep(id: string, patch: Partial<ProjectStep>): void
+  removeStep(id: string): void
 
   saveMood(date: string, mood: Mood): void
 
@@ -49,6 +66,15 @@ export const DataContext = createContext<DataApi>({
   updateIdea: noop,
   removeIdea: noop,
   convertIdea: noop,
+  addRoutine: noop,
+  updateRoutine: noop,
+  removeRoutine: noop,
+  addProject: noop,
+  updateProject: noop,
+  removeProject: noop,
+  addStep: noop,
+  updateStep: noop,
+  removeStep: noop,
   saveMood: noop,
   addTag: noop,
   updateTag: noop,

@@ -6,7 +6,7 @@ import { Ring } from '../../components/Ring'
 import { TagChip, TagDot } from '../../components/TagBits'
 import { Sheet } from '../../components/ui'
 import { useData } from '../../data/data-context'
-import { attachmentsForDay, completionFor, ideasOn, logFor, tasksOn } from '../../data/logic'
+import { attachmentsForDay, completionFor, ideasForDay, logFor, tasksOn } from '../../data/logic'
 import { MOODS } from '../../data/types'
 import { humanDate, todayKey } from '../../lib/dates'
 
@@ -54,7 +54,7 @@ export function DayDetail({ date, onClose }: { date: string | null; onClose: () 
 
   const comp = completionFor(snap.tasks, date)
   const tasks = tasksOn(snap.tasks, date)
-  const ideas = ideasOn(snap.ideas, date)
+  const ideas = ideasForDay(snap.ideas, date)
   const log = logFor(snap.logs, date)
   const files = attachmentsForDay(snap.attachments, snap.tasks, snap.ideas, date)
   const isFuture = date > today
@@ -122,7 +122,7 @@ export function DayDetail({ date, onClose }: { date: string | null; onClose: () 
       </section>
 
       <section className="day-section">
-        <h3>Ideas captured</h3>
+        <h3>Ideas</h3>
         {ideas.length === 0 ? (
           <p className="muted">None this day.</p>
         ) : (
@@ -131,9 +131,11 @@ export function DayDetail({ date, onClose }: { date: string | null; onClose: () 
               const tag = i.tag_id ? snap.tags.find((x) => x.id === i.tag_id) : undefined
               return (
                 <li key={i.id}>
+                  <span className="mark-idea" style={tag ? { borderColor: tag.color } : undefined} aria-hidden="true" />
                   <span>{i.content}</span>
                   {tag ? <TagChip tag={tag} /> : null}
-                  {i.converted_task_id ? <span className="muted small">→ became a task</span> : null}
+                  <span className="muted small">{i.scheduled_date === date ? 'planned' : 'captured'}</span>
+                  {i.converted_task_id ? <span className="muted small">· → task</span> : null}
                 </li>
               )
             })}

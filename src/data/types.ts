@@ -1,5 +1,5 @@
-// Domain types. Mirrors supabase/migrations/0001_init.sql — `user_id` is
-// server-side only (defaulted to auth.uid()), so client rows omit it.
+// Domain types. Mirrors supabase/migrations — `user_id` is server-side only
+// (defaulted to auth.uid()), so client rows omit it.
 
 export type Mood = 'rough' | 'ok' | 'good' | 'great'
 
@@ -25,6 +25,7 @@ export interface Task {
   done: boolean
   done_at: string | null
   tag_id: string | null
+  routine_id: string | null // set when materialized from a morning routine
   created_at: string
 }
 
@@ -32,8 +33,40 @@ export interface Idea {
   id: string
   content: string
   captured_date: string // YYYY-MM-DD
+  scheduled_date: string | null // "save it by a date": idea stays put, a copy shows on the calendar
   tag_id: string | null
-  converted_task_id: string | null // set once promoted to a task
+  converted_task_id: string | null // a task copy exists; the idea itself remains
+  archived_at: string | null
+  created_at: string
+}
+
+/** Morning routine template — materializes into an editable task every day. */
+export interface Routine {
+  id: string
+  title: string
+  tag_id: string | null
+  active: boolean
+  created_at: string
+}
+
+export interface Project {
+  id: string
+  name: string
+  description: string | null
+  tag_id: string | null
+  target_date: string | null // YYYY-MM-DD
+  status: 'active' | 'done'
+  idea_id: string | null // origin idea, when promoted from the inbox
+  archived_at: string | null
+  created_at: string
+}
+
+export interface ProjectStep {
+  id: string
+  project_id: string
+  title: string
+  done: boolean
+  position: number
   created_at: string
 }
 
@@ -61,6 +94,9 @@ export interface Snapshot {
   tags: Tag[]
   tasks: Task[]
   ideas: Idea[]
+  routines: Routine[]
+  projects: Project[]
+  steps: ProjectStep[]
   logs: DailyLog[]
   attachments: Attachment[]
 }
@@ -69,6 +105,9 @@ export const emptySnapshot = (): Snapshot => ({
   tags: [],
   tasks: [],
   ideas: [],
+  routines: [],
+  projects: [],
+  steps: [],
   logs: [],
   attachments: [],
 })

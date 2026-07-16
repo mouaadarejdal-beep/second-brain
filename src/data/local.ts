@@ -43,7 +43,11 @@ export function localAdapter(): Adapter {
         return seeded
       }
       try {
-        return { ...emptySnapshot(), ...(JSON.parse(raw) as Partial<Snapshot>) }
+        const s = { ...emptySnapshot(), ...(JSON.parse(raw) as Partial<Snapshot>) }
+        // v1 snapshots predate these fields — default them in place.
+        s.ideas = s.ideas.map((i) => ({ ...i, scheduled_date: i.scheduled_date ?? null, archived_at: i.archived_at ?? null }))
+        s.tasks = s.tasks.map((t) => ({ ...t, routine_id: t.routine_id ?? null }))
+        return s
       } catch {
         return emptySnapshot()
       }

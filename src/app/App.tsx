@@ -4,9 +4,9 @@ import { useData } from '../data/data-context'
 import { DataProvider } from '../data/provider'
 import { SignIn } from '../features/auth/SignIn'
 import { useSession } from '../features/auth/session'
-import { Calendar } from '../features/calendar/Calendar'
 import { Home } from '../features/home/Home'
 import { Ideas } from '../features/ideas/Ideas'
+import { Plan } from '../features/plan/Plan'
 import { Stats } from '../features/stats/Stats'
 import { cloudEnabled } from '../lib/supabase'
 import { ThemeProvider } from '../theme/ThemeProvider'
@@ -41,7 +41,7 @@ function Loaded() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/ideas" element={<Ideas />} />
-          <Route path="/calendar" element={<Calendar />} />
+          <Route path="/plan" element={<Plan />} />
           <Route path="/stats" element={<Stats />} />
           <Route path="*" element={<Home />} />
         </Routes>

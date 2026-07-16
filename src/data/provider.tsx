@@ -9,11 +9,11 @@ import type { Adapter } from './adapter'
 import { DataContext } from './data-context'
 import type { DataApi } from './data-context'
 import { localAdapter } from './local'
-import { attachmentsFor, ideaToTask, logFor } from './logic'
+import { attachmentsFor, ideaToTask, logFor, routinesDue } from './logic'
 import type { Op } from './ops'
 import { applyOp } from './ops'
 import { remoteAdapter } from './remote'
-import type { Attachment, Snapshot } from './types'
+import type { Attachment, Routine, Snapshot, Task } from './types'
 import { emptySnapshot } from './types'
 
 function errMsg(e: unknown): string {
@@ -108,6 +108,40 @@ export function DataProvider({ children }: { children: ReactNode }) {
     if (ready) retryQueuedUploads()
   }, [ready, retryQueuedUploads])
 
+  // Morning routines: each active routine materializes into a real (editable)
+  // task for today. Runs on load, on tab focus, and past midnight rollover.
+  const materializeRoutines = useCallback(() => {
+    const today = todayKey()
+    for (const r of routinesDue(snapRef.current.routines, snapRef.current.tasks, today)) {
+      const row: Task = {
+        id: uid(),
+        title: r.title,
+        notes: null,
+        scheduled_date: today,
+        done: false,
+        done_at: null,
+        tag_id: r.tag_id,
+        routine_id: r.id,
+        created_at: new Date().toISOString(),
+      }
+      commitOp({ kind: 'insert', table: 'tasks', row })
+    }
+  }, [commitOp])
+
+  useEffect(() => {
+    if (!ready) return
+    materializeRoutines()
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') materializeRoutines()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    const timer = setInterval(materializeRoutines, 60_000) // catches midnight
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      clearInterval(timer)
+    }
+  }, [ready, materializeRoutines])
+
   const api = useMemo<DataApi>(() => {
     const nowIso = () => new Date().toISOString()
 
@@ -132,6 +166,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
             done: false,
             done_at: null,
             tag_id,
+            routine_id: null,
             created_at: nowIso(),
           },
         })
@@ -166,8 +201,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
             id: uid(),
             content: clean,
             captured_date: todayKey(),
+            scheduled_date: null,
             tag_id,
             converted_task_id: null,
+            archived_at: null,
             created_at: nowIso(),
           },
         })
@@ -185,6 +222,84 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
       convertIdea(idea, scheduledDate) {
         commitOp({ kind: 'convert', idea, task: ideaToTask(idea, scheduledDate, nowIso(), uid()) })
+      },
+
+      addRoutine(title, tagId) {
+        const clean = title.trim()
+        if (!clean) return
+        const routine: Routine = { id: uid(), title: clean, tag_id: tagId, active: true, created_at: nowIso() }
+        commitOp({ kind: 'insert', table: 'routines', row: routine })
+        // materialize today's instance immediately
+        commitOp({
+          kind: 'insert',
+          table: 'tasks',
+          row: {
+            id: uid(),
+            title: clean,
+            notes: null,
+            scheduled_date: todayKey(),
+            done: false,
+            done_at: null,
+            tag_id: tagId,
+            routine_id: routine.id,
+            created_at: nowIso(),
+          },
+        })
+      },
+
+      updateRoutine(id, patch) {
+        commitOp({ kind: 'update', table: 'routines', id, patch })
+      },
+
+      removeRoutine(id) {
+        commitOp({ kind: 'remove', table: 'routines', id })
+      },
+
+      addProject({ name, description = null, tag_id = null, target_date = null, idea_id = null }) {
+        const clean = name.trim()
+        if (!clean) return
+        commitOp({
+          kind: 'insert',
+          table: 'projects',
+          row: {
+            id: uid(),
+            name: clean,
+            description,
+            tag_id,
+            target_date,
+            status: 'active',
+            idea_id,
+            archived_at: null,
+            created_at: nowIso(),
+          },
+        })
+      },
+
+      updateProject(id, patch) {
+        commitOp({ kind: 'update', table: 'projects', id, patch })
+      },
+
+      removeProject(id) {
+        commitOp({ kind: 'removeProject', id })
+      },
+
+      addStep(projectId, title) {
+        const clean = title.trim()
+        if (!clean) return
+        const position = Math.max(0, ...snapRef.current.steps.filter((s) => s.project_id === projectId).map((s) => s.position)) + 1
+        commitOp({
+          kind: 'insert',
+          table: 'steps',
+          row: { id: uid(), project_id: projectId, title: clean, done: false, position, created_at: nowIso() },
+        })
+      },
+
+      updateStep(id, patch) {
+        commitOp({ kind: 'update', table: 'steps', id, patch })
+      },
+
+      removeStep(id) {
+        commitOp({ kind: 'remove', table: 'steps', id })
       },
 
       saveMood(date, mood) {

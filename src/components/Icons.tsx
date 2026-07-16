@@ -189,6 +189,36 @@ export function IconMonitor({ size }: { size?: number }) {
   )
 }
 
+export function IconCompass({ size }: { size?: number }) {
+  return (
+    <Svg size={size}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="m15.5 8.5-2 5-5 2 2-5Z" />
+    </Svg>
+  )
+}
+
+export function IconArchive({ size }: { size?: number }) {
+  return (
+    <Svg size={size}>
+      <rect x="3" y="4" width="18" height="5" rx="1.2" />
+      <path d="M5 9v10a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19V9" />
+      <path d="M10 13h4" />
+    </Svg>
+  )
+}
+
+export function IconRepeat({ size }: { size?: number }) {
+  return (
+    <Svg size={size}>
+      <path d="M17 2.5 20.5 6 17 9.5" />
+      <path d="M3.5 11V9.5A3.5 3.5 0 0 1 7 6h13.5" />
+      <path d="M7 21.5 3.5 18 7 14.5" />
+      <path d="M20.5 13v1.5A3.5 3.5 0 0 1 17 18H3.5" />
+    </Svg>
+  )
+}
+
 export function IconLogOut({ size }: { size?: number }) {
   return (
     <Svg size={size}>

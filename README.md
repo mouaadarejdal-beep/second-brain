@@ -4,12 +4,12 @@ A personal daily OS — tasks, idea capture, mood reflections, streaks, and a co
 
 ## Features
 
-- **Home** — daily completion ring, streak flame (kept alive by nightly reflections), today's tasks with tags and file attachments, a "don't break the chain" month heatmap, an after-8pm reflection card (4 one-tap moods), and confetti on 100% days (respects reduced motion).
-- **Ideas** — a global floating **+** captures an idea from any screen into an inbox; each idea converts to a scheduled task via **→ Task** with a date picker. Future-dated tasks appear in Today when their day arrives.
-- **Calendar** — month view with up-to-3 tag-colored dots per day; tapping a day opens everything tied to it (tasks done/pending, ideas, mood, completion %, files); tapping a future day lets you plan tasks for it.
+- **Home** — daily completion ring, streak flame (kept alive by nightly reflections), **Routines** (a template list that materializes into editable tasks every morning) plus **Today's focus** (day-specific tasks you fill each morning), the full month calendar (completion heat, filled dots = tasks, hollow rings = ideas, tap any day for its detail, plan tasks onto future days), an after-8pm reflection card (4 one-tap moods), and confetti on 100% days (respects reduced motion).
+- **Ideas** — a global floating **+** captures an idea from any screen into an inbox. An idea can be **scheduled** to a calendar day (it stays in the inbox; a copy shows on the calendar as an idea), converted to a **task** (task copy goes to the calendar; the idea stays, badged), or promoted to a **project**. **Inbox | Archive** tabs — archived ideas stay findable forever.
+- **Plan** — projects with steps checklists, progress bars, target dates, notes, and "schedule this step" (pushes a step onto the calendar as a task). **Active | History** tabs keep every done/archived project.
 - **Stats** — current/best streak, weekly done count, idea→task conversion, mood distribution, per-tag completion.
 - **Attachments** — images/PDFs/any file on tasks and ideas: thumbnails and chips, tap to open. Native file picker everywhere; camera capture on touch devices.
-- **Dark mode** — follows system with a manual override. Color-coded tags are consistent across ideas, tasks, and calendar by construction (one shared component).
+- **Dark mode** — follows system with a manual override. Color-coded tags are consistent across ideas, tasks, projects, and the calendar by construction (one shared component).
 
 ## Storage: local-first, cloud-optional
 

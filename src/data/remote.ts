@@ -11,6 +11,9 @@ const TABLE: Record<TableName, string> = {
   tags: 'tags',
   tasks: 'tasks',
   ideas: 'ideas',
+  routines: 'routines',
+  projects: 'projects',
+  steps: 'project_steps',
   logs: 'daily_logs',
   attachments: 'attachments',
 }
@@ -20,8 +23,11 @@ const BUCKET = 'files'
 // user_id is never sent: the DB defaults it to auth.uid().
 const COLS: Record<TableName, string[]> = {
   tags: ['id', 'name', 'color', 'created_at'],
-  tasks: ['id', 'title', 'notes', 'scheduled_date', 'done', 'done_at', 'tag_id', 'created_at'],
-  ideas: ['id', 'content', 'captured_date', 'tag_id', 'converted_task_id', 'created_at'],
+  tasks: ['id', 'title', 'notes', 'scheduled_date', 'done', 'done_at', 'tag_id', 'routine_id', 'created_at'],
+  ideas: ['id', 'content', 'captured_date', 'scheduled_date', 'tag_id', 'converted_task_id', 'archived_at', 'created_at'],
+  routines: ['id', 'title', 'tag_id', 'active', 'created_at'],
+  projects: ['id', 'name', 'description', 'tag_id', 'target_date', 'status', 'idea_id', 'archived_at', 'created_at'],
+  steps: ['id', 'project_id', 'title', 'done', 'position', 'created_at'],
   logs: ['id', 'date', 'mood', 'reflected_at', 'note', 'created_at'],
   attachments: ['id', 'parent_id', 'parent_type', 'file_url', 'file_name', 'file_type', 'size', 'created_at'],
 }
@@ -48,7 +54,7 @@ export function remoteAdapter(client: SupabaseClient): Adapter {
     mode: 'cloud',
 
     async load() {
-      const names: TableName[] = ['tags', 'tasks', 'ideas', 'logs', 'attachments']
+      const names: TableName[] = ['tags', 'tasks', 'ideas', 'routines', 'projects', 'steps', 'logs', 'attachments']
       const results = await Promise.all(
         names.map((n) => client.from(TABLE[n]).select('*').order('created_at', { ascending: true })),
       )
@@ -100,6 +106,13 @@ export function remoteAdapter(client: SupabaseClient): Adapter {
             if (attErr) throw attErr
           }
           const { error } = await client.from(TABLE[op.table]).delete().eq('id', op.id)
+          if (error) throw error
+          return
+        }
+        case 'removeProject': {
+          const { error: stepErr } = await client.from('project_steps').delete().eq('project_id', op.id)
+          if (stepErr) throw stepErr
+          const { error } = await client.from('projects').delete().eq('id', op.id)
           if (error) throw error
           return
         }

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
-import { IconBulb, IconCalendar, IconChart, IconGear, IconHome } from '../components/Icons'
+import { IconBulb, IconChart, IconCompass, IconGear, IconHome } from '../components/Icons'
 import { useData } from '../data/data-context'
 import { CaptureFAB } from '../features/capture/CaptureFAB'
 import { SettingsSheet } from '../features/settings/SettingsSheet'
@@ -9,7 +9,7 @@ import { SettingsSheet } from '../features/settings/SettingsSheet'
 const NAV = [
   { to: '/', label: 'Home', icon: IconHome, end: true },
   { to: '/ideas', label: 'Ideas', icon: IconBulb, end: false },
-  { to: '/calendar', label: 'Calendar', icon: IconCalendar, end: false },
+  { to: '/plan', label: 'Plan', icon: IconCompass, end: false },
   { to: '/stats', label: 'Stats', icon: IconChart, end: false },
 ]
 

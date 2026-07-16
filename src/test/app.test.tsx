@@ -12,7 +12,7 @@ beforeEach(() => {
 describe('Second Brain (local mode)', () => {
   it('boots to Home with an empty day', async () => {
     render(<App />)
-    expect(await screen.findByText(/today/i)).toBeTruthy()
+    expect(await screen.findByText(/today’s focus/i)).toBeTruthy()
     expect(await screen.findByPlaceholderText(/add a task for today/i)).toBeTruthy()
   })
 
@@ -22,7 +22,6 @@ describe('Second Brain (local mode)', () => {
     fireEvent.change(input, { target: { value: 'Ship the final version' } })
     fireEvent.submit(input.closest('form')!)
 
-    // task appears; completes via its checkbox
     const checkbox = await screen.findByRole('checkbox', { name: 'Ship the final version' })
     fireEvent.click(checkbox)
 
@@ -37,12 +36,11 @@ describe('Second Brain (local mode)', () => {
     fireEvent.change(box, { target: { value: 'Amber flame everywhere' } })
     fireEvent.click(screen.getByRole('button', { name: /save idea/i }))
 
-    // navigate to Ideas (first matching nav link)
     fireEvent.click(screen.getAllByRole('link', { name: /ideas/i })[0])
     expect(await screen.findByText('Amber flame everywhere')).toBeTruthy()
   })
 
-  it('converts an idea into a task scheduled for a future date', async () => {
+  it('converts an idea to a task — the idea stays in the inbox', async () => {
     render(<App />)
     fireEvent.click(await screen.findByRole('button', { name: /capture an idea/i }))
     const box = await screen.findByPlaceholderText(/what’s on your mind\?/i)
@@ -53,11 +51,42 @@ describe('Second Brain (local mode)', () => {
     await screen.findByText('Plan the launch')
 
     fireEvent.click(screen.getByRole('button', { name: /task/i }))
-    const date = screen.getByLabelText(/schedule for/i)
+    const date = screen.getByLabelText(/task on/i)
     fireEvent.change(date, { target: { value: '2030-01-01' } })
-    fireEvent.click(screen.getByRole('button', { name: /^schedule$/i }))
+    fireEvent.click(screen.getByRole('button', { name: /create task/i }))
 
-    // converted → out of the inbox
-    expect(screen.queryByText('Plan the launch')).toBeNull()
+    // the idea remains, now badged as converted; the convert button is gone
+    expect(await screen.findByText('Plan the launch')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^task$/i })).toBeNull()
+  })
+
+  it('adds a routine that materializes as an editable task today', async () => {
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: /manage routines/i }))
+    const input = await screen.findByPlaceholderText(/new routine/i)
+    fireEvent.change(input, { target: { value: 'Morning stretch' } })
+    fireEvent.submit(input.closest('form')!)
+
+    // instance appears in the Routines section as a checkable task
+    const checkbox = await screen.findByRole('checkbox', { name: 'Morning stretch' })
+    fireEvent.click(checkbox)
+    expect(await screen.findByText('100%')).toBeTruthy()
+  })
+
+  it('creates a project with steps on the Plan page', async () => {
+    render(<App />)
+    fireEvent.click((await screen.findAllByRole('link', { name: /plan/i }))[0])
+    fireEvent.click(await screen.findByRole('button', { name: /new project/i }))
+    const name = await screen.findByPlaceholderText(/what are you building\?/i)
+    fireEvent.change(name, { target: { value: 'Second Brain v2' } })
+    fireEvent.click(screen.getByRole('button', { name: /^create$/i }))
+
+    const stepInput = await screen.findByPlaceholderText(/add a step/i)
+    fireEvent.change(stepInput, { target: { value: 'Design the schema' } })
+    fireEvent.submit(stepInput.closest('form')!)
+
+    const stepBox = await screen.findByRole('checkbox', { name: 'Design the schema' })
+    fireEvent.click(stepBox)
+    expect(await screen.findByText('1/1')).toBeTruthy()
   })
 })

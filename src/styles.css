@@ -737,40 +737,79 @@ label {
   padding-bottom: 2px;
 }
 
-.chain-cell {
+.cal-cell {
   position: relative;
+  width: 100%;
   aspect-ratio: 1;
-  border-radius: 7px;
+  border-radius: 9px;
   border: 1px solid var(--line);
-  display: grid;
-  place-items: center;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
   font-size: 10.5px;
   color: var(--muted);
+  transition: border-color 0.15s ease, transform 0.12s ease;
 }
 
-.chain-cell.is-today {
+.cal-cell:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.cal-cell.is-today {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
-  color: var(--text);
+}
+
+.cal-cell.is-today .dc-num {
+  color: var(--accent);
   font-weight: 700;
 }
 
-.chain-dot {
+.mark-task {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.mark-idea {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.5px solid var(--muted);
+  background: transparent;
+  flex: none;
+}
+
+.mark-task.inline,
+.mark-idea.inline {
+  margin: 0 2px;
+}
+
+.legend .mark-task.inline {
+  background: var(--flame);
+}
+
+.cal-reflect {
   position: absolute;
-  bottom: 3px;
-  left: 50%;
-  transform: translateX(-50%);
+  top: 3px;
+  right: 3px;
   width: 4.5px;
   height: 4.5px;
   border-radius: 50%;
   background: var(--flame);
 }
 
-.chain-dot.inline {
+.cal-reflect.inline {
   position: static;
-  transform: none;
   display: inline-block;
-  margin: 0 3px;
+  margin: 0 2px;
 }
 
 .legend {
@@ -805,39 +844,6 @@ label {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-}
-
-.daycell {
-  width: 100%;
-  aspect-ratio: 1;
-  border-radius: 10px;
-  border: 1px solid var(--line);
-  background: var(--panel);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  padding: 5px 3px 6px;
-  transition: border-color 0.15s ease, transform 0.12s ease, background 0.15s ease;
-}
-
-.daycell:hover {
-  border-color: var(--accent);
-  transform: translateY(-1px);
-}
-
-.daycell.is-past {
-  background: transparent;
-}
-
-.daycell.is-today {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
-}
-
-.daycell.is-today .dc-num {
-  color: var(--accent);
-  font-weight: 700;
 }
 
 .dc-num {
@@ -1375,6 +1381,144 @@ button.tag-swatch:hover {
   inset: 0;
   z-index: 70;
   pointer-events: none;
+}
+
+/* ---------- v2: badges, projects, routines ---------- */
+
+.badge-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 11%, transparent);
+  color: var(--accent);
+}
+
+.badge-chip.done-chip {
+  background: color-mix(in srgb, var(--good) 14%, transparent);
+  color: var(--good);
+}
+
+.idea-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.idea-actions .row-actions {
+  margin-left: auto;
+}
+
+.idea-card.archived,
+.proj-card.archived {
+  opacity: 0.85;
+}
+
+.proj-card {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.proj-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+
+.proj-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.proj-name-edit {
+  flex: 1;
+}
+
+.proj-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.proj-progress .bar {
+  flex: 1;
+}
+
+.proj-desc {
+  cursor: text;
+  white-space: pre-wrap;
+}
+
+.proj-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.new-proj {
+  gap: 11px;
+}
+
+.target-label {
+  flex: 1;
+}
+
+.btn.ghost {
+  border-style: dashed;
+  background: transparent;
+  color: var(--muted);
+  width: fit-content;
+}
+
+.btn.small.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.routine-manager {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding-bottom: 11px;
+  margin-bottom: 6px;
+  border-bottom: 1px dashed var(--line);
+}
+
+.tag-row.inactive input {
+  opacity: 0.55;
+}
+
+.pause-toggle {
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+}
+
+.pause-toggle input {
+  accent-color: var(--accent);
+}
+
+.card-head h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.day-ideas .mark-idea {
+  margin-top: 2px;
+}
+
+.seg-btn .mono {
+  font-size: 11px;
+  opacity: 0.8;
 }
 
 /* ---------- motion ---------- */
