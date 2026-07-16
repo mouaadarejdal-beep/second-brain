@@ -1,9 +1,17 @@
 # Second Brain — Stage 1: Foundation (Design)
 
 **Date:** 2026-07-16
-**Status:** Approved design, ready for implementation planning
-**Stages:** 1 of 4 (Foundation). Stage 2 = Attachments. Stage 3 = Calendar & Day Detail.
-Stage 4 = Stats/analytics. Stages 2–4 are specced separately.
+**Status:** Implemented 2026-07-16 — at the user's request ("finish the application"), all four
+stages were built together in one pass rather than staged. Two deviations from this spec, both
+deliberate: (1) storage is **local-first with optional Supabase cloud sync** (the cloud adapter
+activates when `.env` has keys — only the user can provision the Supabase project, so the app
+had to work without it); (2) React Query was replaced by a ~40-line op-reducer + adapter
+pattern (`src/data/ops.ts`) — same optimistic-write behavior, fewer moving parts, fully
+unit-tested. Mood is captured via the night reflection card (4 one-tap options), streak =
+consecutive reflected days, and attachments are item-level (task/idea) per the later-stages
+addendum below.
+**Stages (as originally planned):** 1 of 4 (Foundation). Stage 2 = Attachments.
+Stage 3 = Calendar & Day Detail. Stage 4 = Stats/analytics.
 
 ## Context
 

@@ -1,6 +1,21 @@
 # Second Brain
 
-Cross-platform app running on **Windows (Electron)** and **Android (Capacitor)** from a single shared web codebase (React + Vite + TypeScript).
+A personal daily OS — tasks, idea capture, mood reflections, streaks, and a color-coded calendar — running on **Windows (Electron)** and **Android (Capacitor)** from a single shared web codebase (React + Vite + TypeScript).
+
+## Features
+
+- **Home** — daily completion ring, streak flame (kept alive by nightly reflections), today's tasks with tags and file attachments, a "don't break the chain" month heatmap, an after-8pm reflection card (4 one-tap moods), and confetti on 100% days (respects reduced motion).
+- **Ideas** — a global floating **+** captures an idea from any screen into an inbox; each idea converts to a scheduled task via **→ Task** with a date picker. Future-dated tasks appear in Today when their day arrives.
+- **Calendar** — month view with up-to-3 tag-colored dots per day; tapping a day opens everything tied to it (tasks done/pending, ideas, mood, completion %, files); tapping a future day lets you plan tasks for it.
+- **Stats** — current/best streak, weekly done count, idea→task conversion, mood distribution, per-tag completion.
+- **Attachments** — images/PDFs/any file on tasks and ideas: thumbnails and chips, tap to open. Native file picker everywhere; camera capture on touch devices.
+- **Dark mode** — follows system with a manual override. Color-coded tags are consistent across ideas, tasks, and calendar by construction (one shared component).
+
+## Storage: local-first, cloud-optional
+
+Out of the box everything persists **on-device** (localStorage + IndexedDB for files) — no account, works offline.
+
+To sync across devices via **Supabase**: create a free project, run `supabase/migrations/0001_init.sql` in its SQL editor, add one user under Authentication, then copy `.env.example` to `.env` and fill in the URL + anon key. On next launch the app gates behind sign-in and syncs everything (row-level security scopes all data to your user; attachments upload to private Storage with an offline retry queue).
 
 ## Folder structure
 
@@ -24,6 +39,8 @@ Both platforms consume the same `dist/` produced by `npm run build`. Never edit 
 
 | Task | Command |
 |---|---|
+| Tests (vitest + Testing Library) | `npm test` |
+| Lint (oxlint) | `npm run lint` |
 | Web dev server (browser, HMR) | `npm run dev` |
 | Dev server inside Electron window | `npm run electron:dev` |
 | Build Windows app (installer + portable .exe → `release/`) | `npm run electron:build` |
