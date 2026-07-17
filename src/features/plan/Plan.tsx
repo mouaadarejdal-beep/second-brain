@@ -8,7 +8,7 @@ import { TagDot } from '../../components/TagBits'
 import { EmptyState } from '../../components/ui'
 import { useToast } from '../../components/toast-context'
 import { useData } from '../../data/data-context'
-import { activeProjects, projectHistory, projectProgress, projectSteps } from '../../data/logic'
+import { activeProjects, allProjects, projectProgress, projectSteps } from '../../data/logic'
 import type { Project, ProjectStep } from '../../data/types'
 import { humanDate, todayKey } from '../../lib/dates'
 
@@ -182,7 +182,7 @@ function ProjectCard({ project, history }: { project: Project; history: boolean 
             className="btn small"
             onClick={() => {
               updateProject(project.id, { status: 'done' })
-              toast('Project done 🎉 — find it in History')
+              toast('Project done 🎉 — kept in Archive')
             }}
           >
             <IconCheck size={14} /> Mark done
@@ -280,9 +280,9 @@ function NewProject() {
 
 export function Plan() {
   const { snap } = useData()
-  const [tab, setTab] = useState<'active' | 'history'>('active')
+  const [tab, setTab] = useState<'active' | 'archive'>('active')
   const active = activeProjects(snap.projects)
-  const history = projectHistory(snap.projects)
+  const all = allProjects(snap.projects)
 
   return (
     <div className="page stack">
@@ -304,11 +304,11 @@ export function Plan() {
           <button
             type="button"
             role="tab"
-            aria-selected={tab === 'history'}
-            className={`seg-btn${tab === 'history' ? ' active' : ''}`}
-            onClick={() => setTab('history')}
+            aria-selected={tab === 'archive'}
+            className={`seg-btn${tab === 'archive' ? ' active' : ''}`}
+            onClick={() => setTab('archive')}
           >
-            History {history.length > 0 ? <span className="mono">{history.length}</span> : null}
+            Archive {all.length > 0 ? <span className="mono">{all.length}</span> : null}
           </button>
         </div>
       </header>
@@ -330,12 +330,12 @@ export function Plan() {
             </ul>
           )}
         </>
-      ) : history.length === 0 ? (
-        <EmptyState emoji="🗄️" title="No history yet." hint="Done and archived projects live here forever." />
+      ) : all.length === 0 ? (
+        <EmptyState emoji="🗄️" title="No projects yet." hint="Every project you ever start is kept here, whatever became of it." />
       ) : (
         <ul className="stack">
-          {history.map((p) => (
-            <ProjectCard key={p.id} project={p} history={true} />
+          {all.map((p) => (
+            <ProjectCard key={p.id} project={p} history={p.status !== 'active' || !!p.archived_at} />
           ))}
         </ul>
       )}

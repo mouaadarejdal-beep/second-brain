@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
-  archivedIdeas,
+  allIdeas,
   bestStreak,
   completionFor,
   currentStreak,
   dayItemMarkers,
   ideaToTask,
-  inboxIdeas,
   projectProgress,
   routinesDue,
+  todayIdeas,
 } from '../data/logic'
 import type { Idea, ProjectStep, Routine, Tag, Task } from '../data/types'
 import { addDays, isEvening, monthMatrix, parseKey } from '../lib/dates'
@@ -129,18 +129,19 @@ describe('streaks', () => {
   })
 })
 
-describe('ideas inbox and archive', () => {
-  it('keeps converted and scheduled ideas in the inbox', () => {
-    const converted = idea({ id: 'a', converted_task_id: 'task-1' })
-    const scheduled = idea({ id: 'b', scheduled_date: '2026-08-01' })
-    expect(inboxIdeas([converted, scheduled]).map((i) => i.id).sort()).toEqual(['a', 'b'])
+describe('ideas: Active (today) vs Archive (everything ever)', () => {
+  it('Active shows only today’s unarchived captures — converted ones included', () => {
+    const todays = idea({ id: 'a', captured_date: '2026-07-17', converted_task_id: 'task-1' })
+    const older = idea({ id: 'b', captured_date: '2026-07-10' })
+    const archivedToday = idea({ id: 'c', captured_date: '2026-07-17', archived_at: '2026-07-17T21:00:00Z' })
+    expect(todayIdeas([todays, older, archivedToday], '2026-07-17').map((i) => i.id)).toEqual(['a'])
   })
 
-  it('moves archived ideas out of the inbox and into the archive', () => {
-    const kept = idea({ id: 'a' })
-    const gone = idea({ id: 'b', archived_at: '2026-07-17T21:00:00Z' })
-    expect(inboxIdeas([kept, gone]).map((i) => i.id)).toEqual(['a'])
-    expect(archivedIdeas([kept, gone]).map((i) => i.id)).toEqual(['b'])
+  it('Archive holds every idea ever written, newest first', () => {
+    const first = idea({ id: 'a', captured_date: '2026-07-01', created_at: '2026-07-01T08:00:00Z' })
+    const archived = idea({ id: 'b', created_at: '2026-07-10T08:00:00Z', archived_at: '2026-07-11T08:00:00Z' })
+    const todays = idea({ id: 'c', created_at: '2026-07-17T08:00:00Z' })
+    expect(allIdeas([first, archived, todays]).map((i) => i.id)).toEqual(['c', 'b', 'a'])
   })
 })
 

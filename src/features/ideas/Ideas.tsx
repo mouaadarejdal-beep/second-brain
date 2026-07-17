@@ -5,7 +5,7 @@ import { TagChip } from '../../components/TagBits'
 import { EmptyState } from '../../components/ui'
 import { useToast } from '../../components/toast-context'
 import { useData } from '../../data/data-context'
-import { archivedIdeas, inboxIdeas } from '../../data/logic'
+import { allIdeas, todayIdeas } from '../../data/logic'
 import type { Idea } from '../../data/types'
 import { humanDate, todayKey } from '../../lib/dates'
 
@@ -164,24 +164,47 @@ function IdeaCard({ idea }: { idea: Idea }) {
   )
 }
 
-function ArchivedCard({ idea }: { idea: Idea }) {
+function ArchiveCard({ idea, today }: { idea: Idea; today: string }) {
   const { snap, updateIdea, removeIdea } = useData()
+  const toast = useToast()
   const tag = idea.tag_id ? snap.tags.find((t) => t.id === idea.tag_id) : undefined
+  const project = snap.projects.find((p) => p.idea_id === idea.id)
+  const inToday = idea.captured_date === today && !idea.archived_at
+
   return (
-    <li className="card idea-card archived">
+    <li className={`card idea-card${inToday ? '' : ' archived'}`}>
       <p className="idea-content">{idea.content}</p>
       <div className="idea-meta">
         <span className="mono muted">{humanDate(idea.captured_date)}</span>
         {tag ? <TagChip tag={tag} /> : null}
+        {idea.scheduled_date ? (
+          <span className="badge-chip">
+            <IconCalendar size={12} /> {humanDate(idea.scheduled_date)}
+          </span>
+        ) : null}
         {idea.converted_task_id ? (
           <span className="badge-chip">
             <IconArrowRight size={12} /> task
           </span>
         ) : null}
+        {project ? (
+          <span className="badge-chip">
+            <IconCompass size={12} /> project
+          </span>
+        ) : null}
         <span className="row-actions">
-          <button type="button" className="btn small" onClick={() => updateIdea(idea.id, { archived_at: null })}>
-            <IconRepeat size={14} /> Restore
-          </button>
+          {!inToday ? (
+            <button
+              type="button"
+              className="btn small"
+              onClick={() => {
+                updateIdea(idea.id, { captured_date: today, archived_at: null })
+                toast('Back in today’s inbox')
+              }}
+            >
+              <IconRepeat size={14} /> To today
+            </button>
+          ) : null}
           <button
             type="button"
             className="icon-btn danger"
@@ -200,26 +223,27 @@ function ArchivedCard({ idea }: { idea: Idea }) {
 
 export function Ideas() {
   const { snap } = useData()
-  const [tab, setTab] = useState<'inbox' | 'archive'>('inbox')
-  const inbox = inboxIdeas(snap.ideas)
-  const archived = archivedIdeas(snap.ideas)
+  const [tab, setTab] = useState<'active' | 'archive'>('active')
+  const today = todayKey()
+  const active = todayIdeas(snap.ideas, today)
+  const all = allIdeas(snap.ideas)
 
   return (
     <div className="page stack">
       <header className="page-head">
         <div>
-          <p className="eyebrow mono">Inbox</p>
+          <p className="eyebrow mono">Capture</p>
           <h1>Ideas</h1>
         </div>
         <div className="seg" role="tablist" aria-label="Ideas view">
           <button
             type="button"
             role="tab"
-            aria-selected={tab === 'inbox'}
-            className={`seg-btn${tab === 'inbox' ? ' active' : ''}`}
-            onClick={() => setTab('inbox')}
+            aria-selected={tab === 'active'}
+            className={`seg-btn${tab === 'active' ? ' active' : ''}`}
+            onClick={() => setTab('active')}
           >
-            Inbox {inbox.length > 0 ? <span className="mono">{inbox.length}</span> : null}
+            Active {active.length > 0 ? <span className="mono">{active.length}</span> : null}
           </button>
           <button
             type="button"
@@ -228,31 +252,31 @@ export function Ideas() {
             className={`seg-btn${tab === 'archive' ? ' active' : ''}`}
             onClick={() => setTab('archive')}
           >
-            Archive {archived.length > 0 ? <span className="mono">{archived.length}</span> : null}
+            Archive {all.length > 0 ? <span className="mono">{all.length}</span> : null}
           </button>
         </div>
       </header>
 
-      {tab === 'inbox' ? (
-        inbox.length === 0 ? (
+      {tab === 'active' ? (
+        active.length === 0 ? (
           <EmptyState
             emoji="💡"
-            title="Ideas land here."
-            hint="Tap + anywhere to capture one. Schedule it, make it a task, or grow it into a project."
+            title="Nothing captured today."
+            hint="Tap + anywhere to capture. Every idea you’ve ever written lives in Archive."
           />
         ) : (
           <ul className="stack idea-list">
-            {inbox.map((i) => (
+            {active.map((i) => (
               <IdeaCard key={i.id} idea={i} />
             ))}
           </ul>
         )
-      ) : archived.length === 0 ? (
-        <EmptyState emoji="🗄️" title="Nothing archived yet." hint="Archived ideas stay findable here forever." />
+      ) : all.length === 0 ? (
+        <EmptyState emoji="🗄️" title="No ideas yet." hint="From your first capture on, everything is kept here." />
       ) : (
         <ul className="stack idea-list">
-          {archived.map((i) => (
-            <ArchivedCard key={i.id} idea={i} />
+          {all.map((i) => (
+            <ArchiveCard key={i.id} idea={i} today={today} />
           ))}
         </ul>
       )}

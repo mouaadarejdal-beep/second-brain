@@ -30,17 +30,16 @@ export function ideasForDay(ideas: Idea[], key: string): Idea[] {
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
 }
 
-/** The inbox: everything not archived — converted/scheduled ideas stay put. */
-export function inboxIdeas(ideas: Idea[]): Idea[] {
+/** Active tab: today's captures only — the working inbox resets each day. */
+export function todayIdeas(ideas: Idea[], today: string): Idea[] {
   return ideas
-    .filter((i) => !i.archived_at)
+    .filter((i) => !i.archived_at && i.captured_date === today)
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
 }
 
-export function archivedIdeas(ideas: Idea[]): Idea[] {
-  return ideas
-    .filter((i) => i.archived_at)
-    .sort((a, b) => (b.archived_at ?? '').localeCompare(a.archived_at ?? ''))
+/** Archive tab: every idea ever written since first login, newest first. */
+export function allIdeas(ideas: Idea[]): Idea[] {
+  return [...ideas].sort((a, b) => b.created_at.localeCompare(a.created_at))
 }
 
 export function logFor(logs: DailyLog[], key: string): DailyLog | undefined {
@@ -161,11 +160,9 @@ export function activeProjects(projects: Project[]): Project[] {
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
 }
 
-/** Done or archived — the full planning history, most recent first. */
-export function projectHistory(projects: Project[]): Project[] {
-  return projects
-    .filter((p) => p.status === 'done' || p.archived_at)
-    .sort((a, b) => (b.archived_at ?? b.created_at).localeCompare(a.archived_at ?? a.created_at))
+/** Archive tab: every project ever, whatever its state, newest first. */
+export function allProjects(projects: Project[]): Project[] {
+  return [...projects].sort((a, b) => b.created_at.localeCompare(a.created_at))
 }
 
 export function moodCounts(logs: DailyLog[]): Record<Mood, number> {
