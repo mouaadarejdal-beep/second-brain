@@ -2,6 +2,29 @@
 
 A personal daily OS — tasks, idea capture, mood reflections, streaks, and a color-coded calendar — running on **Windows (Electron)** and **Android (Capacitor)** from a single shared web codebase (React + Vite + TypeScript).
 
+## Try it in your browser
+
+Use Node.js **22.13+ on the 22.x line**, or **Node.js 24**. No Supabase account or `.env` file is required for local use.
+
+```bash
+git clone https://github.com/mouaadarejdal-beep/second-brain.git
+cd second-brain
+npm ci
+npm run dev
+```
+
+Open **http://localhost:5173**. Local data stays in this browser profile at this address. Cloud sync is opt-in.
+
+### From idea to scheduled task
+
+1. Select **Capture an idea**, write a short idea, then choose **Save idea**.
+2. Open **Ideas**, select **Task** on that idea, pick a date, and choose **Create task**.
+3. Open the day in the calendar to see the task. The original idea stays in your inbox.
+
+| Captured idea | Scheduled task |
+| --- | --- |
+| ![Idea saved in Ideas](docs/images/capture-idea.jpg) | ![Idea converted to a task shown on Home](docs/images/scheduled-task.jpg) |
+
 ## Features
 
 - **Home** — daily completion ring, streak flame (kept alive by nightly reflections), **Routines** (a template list that materializes into editable tasks every morning) plus **Today's focus** (day-specific tasks you fill each morning), the full month calendar (completion heat, filled dots = tasks, hollow rings = ideas, tap any day for its detail, plan tasks onto future days), an after-8pm reflection card (4 one-tap moods), and confetti on 100% days (respects reduced motion).
@@ -52,5 +75,5 @@ The debug APK lands at `android/app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Prerequisites
 
-- Node 18+
+- Node.js 22.13+ on 22.x, or Node.js 24
 - Android SDK (installed via Android Studio). `android/local.properties` points at it, and `android/gradle.properties` points Gradle at Android Studio's bundled JDK 21 — both are machine-specific paths; adjust on other machines.
