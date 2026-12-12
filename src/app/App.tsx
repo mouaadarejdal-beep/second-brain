@@ -41,6 +41,7 @@ function Loaded() {
         {loadError && <p className="sync-warning" role="alert">Refresh failed. Showing your last loaded data. <button type="button" className="btn small" onClick={reload}>Retry</button></p>}
         <Routes>
           <Route path="/" element={<Home />} />
+          <Route path="/home" element={<Home />} />
           <Route path="/ideas" element={<Ideas />} />
           <Route path="/plan" element={<Plan />} />
           <Route path="/stats" element={<Stats />} />

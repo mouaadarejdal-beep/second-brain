@@ -1,66 +1,77 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { NavLink } from 'react-router-dom'
-import { IconBulb, IconChart, IconCompass, IconGear, IconHome } from '../components/Icons'
+import { Link, NavLink, useLocation } from 'react-router-dom'
+import { IconArchive, IconBulb, IconChart, IconCompass, IconGear, IconHome } from '../components/Icons'
+import { Sheet } from '../components/ui'
 import { useData } from '../data/data-context'
 import { CaptureFAB } from '../features/capture/CaptureFAB'
 import { SettingsSheet } from '../features/settings/SettingsSheet'
 
-const NAV = [
-  { to: '/', label: 'Home', icon: IconHome, end: true },
-  { to: '/ideas', label: 'Ideas', icon: IconBulb, end: false },
-  { to: '/plan', label: 'Plan', icon: IconCompass, end: false },
-  { to: '/stats', label: 'Stats', icon: IconChart, end: false },
+const PRIMARY = [
+  { to: '/', label: 'Today', icon: IconHome },
 ]
 
-function ModeBadge() {
-  const { mode } = useData()
-  return (
-    <span className={`mode-badge ${mode}`}>
-      <i />
-      {mode === 'cloud' ? 'Synced' : 'On this device'}
-    </span>
-  )
+const LEGACY = [
+  { to: '/ideas', label: 'Ideas', icon: IconBulb },
+  { to: '/plan', label: 'Plan', icon: IconCompass },
+  { to: '/stats', label: 'Stats', icon: IconChart },
+  { to: '/home', label: 'Classic Home', icon: IconHome },
+]
+
+const MODULES: typeof LEGACY = []
+const PHONE: typeof LEGACY = []
+
+function Brand() {
+  return <Link to="/" className="momentum-brand"><span className="momentum-mark" aria-hidden="true" />second brain</Link>
 }
 
-/** Responsive frame: sidebar ≥900px, bottom tab bar below. */
-export function Shell({ children }: { children: ReactNode }) {
-  const [settingsOpen, setSettingsOpen] = useState(false)
-
-  const links = NAV.map(({ to, label, icon: Icon, end }) => (
-    <NavLink key={to} to={to} end={end} className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}>
-      <Icon />
+function NavItems({ items, onClick }: { items: typeof LEGACY; onClick?: () => void }) {
+  return items.map(({ to, label, icon: Icon }) => (
+    <NavLink key={to} to={to} end={to === '/'} onClick={onClick} className="momentum-nav-item">
+      <span className="momentum-nav-icon"><Icon size={20} /></span>
       <span>{label}</span>
     </NavLink>
   ))
+}
 
+export function Shell({ children }: { children: ReactNode }) {
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(false)
+  const { mode } = useData()
+  const location = useLocation()
+  const isNight = location.pathname === '/sleep'
+  const settings = () => { setMoreOpen(false); setSettingsOpen(true) }
   return (
-    <div className="shell">
-      <aside className="sidenav">
-        <div className="brand">
-          <span aria-hidden="true">🧠</span> Second Brain
-        </div>
-        <nav aria-label="Main">{links}</nav>
-        <div className="sidenav-foot">
-          <button type="button" className="nav-item" onClick={() => setSettingsOpen(true)}>
-            <IconGear />
-            <span>Settings</span>
-          </button>
-          <ModeBadge />
-        </div>
+    <div className={`momentum-shell${isNight ? ' momentum-night' : ''}`}>
+      <aside className="momentum-rail">
+        <Brand />
+        <nav aria-label="Workspace" className="momentum-rail-nav">
+          <NavItems items={[...PRIMARY, ...MODULES, ...LEGACY]} />
+        </nav>
+        <footer className="momentum-workspace">
+          <button type="button" className="momentum-nav-item" onClick={settings}><IconGear size={20} /> Settings</button>
+          <small>{mode === 'cloud' ? 'Cloud workspace' : 'On this device'}</small>
+        </footer>
       </aside>
-
-      <main className="content">{children}</main>
-
-      <nav className="tabbar" aria-label="Main">
-        {links}
-        <button type="button" className="nav-item" onClick={() => setSettingsOpen(true)}>
-          <IconGear />
-          <span>More</span>
+      <div className="momentum-main">
+        <header className="momentum-top">
+          <Brand />
+          <CaptureFAB />
+        </header>
+        <main className="momentum-content" id="workspace-main">{children}</main>
+      </div>
+      <nav aria-label="Primary" className="momentum-tabs">
+        <NavItems items={[...PRIMARY, ...PHONE]} />
+        <button type="button" className="momentum-nav-item" onClick={() => setMoreOpen(true)}>
+          <span className="momentum-nav-icon"><IconArchive size={20} /></span>More
         </button>
       </nav>
-
-      <CaptureFAB />
+      <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title="More">
+        <nav aria-label="More destinations" className="momentum-more">
+          <NavItems items={[...MODULES, ...LEGACY]} onClick={() => setMoreOpen(false)} />
+          <button type="button" className="momentum-nav-item" onClick={settings}><IconGear size={20} /> Settings</button>
+        </nav>
+      </Sheet>
       <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   )

@@ -29,8 +29,8 @@ export function CaptureFAB() {
 
   return (
     <>
-      <button type="button" className="fab" aria-label="Capture an idea" onClick={() => setOpen(true)}>
-        <IconPlus size={26} />
+      <button type="button" className="momentum-capture" aria-label="Capture an idea" onClick={() => setOpen(true)}>
+        <IconPlus size={18} /><span>Capture</span>
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} title="Capture an idea">
         <form className="capture-form" onSubmit={submit}>
