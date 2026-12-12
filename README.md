@@ -13,9 +13,9 @@ A personal daily OS — tasks, idea capture, mood reflections, streaks, and a co
 
 ## Storage: local-first, cloud-optional
 
-Out of the box everything persists **on-device** (localStorage + IndexedDB for files) — no account, works offline.
+Out of the box everything persists **on-device** (IndexedDB for records and files) — no account, works offline.
 
-To sync across devices via **Supabase**: create a free project, run `supabase/migrations/0001_init.sql` in its SQL editor, add one user under Authentication, then copy `.env.example` to `.env` and fill in the URL + anon key. On next launch the app gates behind sign-in and syncs everything (row-level security scopes all data to your user; attachments upload to private Storage with an offline retry queue).
+To sync across devices via **Supabase**: create a free project, run all files in `supabase/migrations/` in order in its SQL editor, add one user under Authentication, then copy `.env.example` to `.env` and fill in the URL + anon key. On next launch the app gates behind sign-in and syncs everything (row-level security scopes all data to your user; attachments upload to private Storage with an offline retry queue).
 
 ## Folder structure
 
@@ -52,5 +52,7 @@ The debug APK lands at `android/app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Prerequisites
 
-- Node 18+
-- Android SDK (installed via Android Studio). `android/local.properties` points at it, and `android/gradle.properties` points Gradle at Android Studio's bundled JDK 21 — both are machine-specific paths; adjust on other machines.
+- Node.js 22.13+ on 22.x, or Node.js 24
+- Android SDK 36 and JDK 21 for APK builds. Configure the SDK through Android Studio or `ANDROID_HOME`, and the JDK through Android Studio or `JAVA_HOME`.
+
+See [release checks](docs/momentum-release.md) for migration recovery and physical-device alarm verification.

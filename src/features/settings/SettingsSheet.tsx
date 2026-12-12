@@ -129,8 +129,9 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
         <h3>Tags</h3>
         <p className="muted small">Tags color-code tasks, ideas, and the calendar.</p>
         <TagManager />
-      <ProgressSettingsSection />
       </section>
+
+      <ProgressSettingsSection />
 
       <section className="set-sec">
         <h3>Sync</h3>

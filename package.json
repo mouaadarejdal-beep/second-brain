@@ -15,7 +15,7 @@
     "electron:build": "npm run build && electron-builder --win",
     "android:sync": "npm run build && cap sync android",
     "android:open": "npm run android:sync && cap open android",
-    "android:build": "npm run android:sync && cd android && .\\gradlew.bat assembleDebug"
+    "android:build": "npm run android:sync && node scripts/android-build.mjs"
   },
   "build": {
     "appId": "com.secondbrain.app",

@@ -1,5 +1,8 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { AlarmControls } from '../alarm/AlarmControls'
+import { useAlarm } from '../alarm/alarm-context'
+import { androidAlarm } from '../alarm/native-alarm'
 import { IconMoon } from '../../components/Icons'
 import { Sheet } from '../../components/ui'
 import { useData } from '../../data/data-context'
@@ -17,6 +20,7 @@ function newNight(time = new Date().toISOString()): SleepEntry {
 
 function EditNight({ night, close, date }: { night?: SleepEntry; close: () => void; date: string }) {
   const { execute } = useData()
+  const alarm = useAlarm()
   const [record] = useState(() => night ?? newNight())
   const [bedtime, setBedtime] = useState(night ? localInput(night.bedtime_at) : `${addDays(date, -1)}T23:00`)
   const [wake, setWake] = useState(night?.wake_at ? localInput(night.wake_at) : `${date}T08:00`)
@@ -36,6 +40,13 @@ function EditNight({ night, close, date }: { night?: SleepEntry; close: () => vo
           ? night.wake_at : localInstant(wake, late.wake ? 'second' : 'first')
         const row = completedNight(record, bedInstant, wakeInstant, night?.wake_zone ?? deviceZone())
         await execute(night ? { kind: 'update', table: 'sleep', id: row.id, patch: { ...row } } : { kind: 'insertOnce', table: 'sleep', row })
+        if (androidAlarm && night && !night.wake_at) {
+          try { await alarm.cancel(night.id) }
+          catch {
+            setError('Wake time saved. Check the Android alarm status before relying on cancellation.')
+            return
+          }
+        }
         close()
       } catch (failure) {
         setError(failure && typeof failure === 'object' && 'message' in failure ? String(failure.message) : 'Couldn’t save this night.')
@@ -68,6 +79,9 @@ export function Sleep() {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [draft, setDraft] = useState<SleepEntry | null>(null)
+  const [wakeTime, setWakeTime] = useState('08:00')
+  const alarm = useAlarm()
+  const alarmReady = alarm.capabilities?.exact && alarm.capabilities.notifications && alarm.capabilities.channel
 
   async function bedtimeNow() {
     if (pending) return
@@ -78,6 +92,10 @@ export function Sleep() {
     try {
       await execute({ kind: 'insertOnce', table: 'sleep', row })
       setDraft(null)
+      if (androidAlarm && alarmReady && wakeTime) {
+        try { await alarm.arm(row, wakeTime) }
+        catch (failure) { setError(failure instanceof Error ? failure.message : 'Bedtime saved. Android could not arm the alarm.') }
+      }
     } catch { setError('Couldn’t record bedtime. Try again.') }
     finally { setPending(false) }
   }
@@ -89,6 +107,10 @@ export function Sleep() {
     try {
       const row = completedNight(bedtime, bedtime.bedtime_at, new Date().toISOString(), deviceZone())
       await execute({ kind: 'update', table: 'sleep', id: row.id, patch: { ...row } })
+      if (androidAlarm) {
+        try { await alarm.cancel(row.id) }
+        catch { setError('Wake time saved. Check the Android alarm status before relying on cancellation.') }
+      }
     } catch (failure) {
       setError(failure && typeof failure === 'object' && 'message' in failure ? String(failure.message) : 'Couldn’t record wake time. Try again.')
     } finally { setPending(false) }
@@ -115,10 +137,18 @@ export function Sleep() {
               <button type="button" className="momentum-action secondary" disabled={pending} onClick={() => setEditing(bedtime)}>Enter wake time</button>
             </div>
           </> : <div className="momentum-actions">
-            <button className="momentum-action lime" type="button" disabled={pending} onClick={() => { void bedtimeNow() }}><IconMoon size={18} /> {pending ? 'Saving…' : 'Sleep now'}</button>
+            <button className="momentum-action lime" type="button" disabled={pending} onClick={() => { void bedtimeNow() }}><IconMoon size={18} /> {pending ? 'Saving…' : androidAlarm ? 'Sleep' : 'Sleep now'}</button>
             <button className="momentum-action secondary" type="button" onClick={() => setEditing('new')}>Enter a night</button>
           </div>}
           {error && <p role="alert">{error}</p>}
+          <AlarmControls time={wakeTime} onChange={setWakeTime} pending={pending} canCancel
+            onArm={bedtime ? () => {
+              setError('')
+              setPending(true)
+              void alarm.arm(bedtime, wakeTime)
+                .catch((failure) => setError(failure instanceof Error ? failure.message : 'Couldn’t arm this alarm.'))
+                .finally(() => setPending(false))
+            } : undefined} />
         </section>
       </div>
       <div className="stack">

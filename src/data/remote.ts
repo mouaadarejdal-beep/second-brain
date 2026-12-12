@@ -108,6 +108,13 @@ export function remoteAdapter(client: SupabaseClient, owner: string): Adapter {
           if (op.type?.preset) return this.load()
           return
         }
+        case 'alarmWake': {
+          const { error } = await client.rpc('record_alarm_wake', {
+            p_session: op.sessionId, p_wake: op.wakeAt, p_zone: op.zone,
+          })
+          if (error) throw error
+          return this.load()
+        }
         case 'preferences': {
           const { error } = await client.from('workspace_preferences').upsert({ ...op.row, user_id: owner }, { onConflict: 'id' })
           if (error) throw error

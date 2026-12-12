@@ -1,3 +1,5 @@
+import { dayInZone } from '../lib/dates'
+
 // Mutations are expressed as ops: one pure reducer applies them to the local
 // snapshot (optimistic UI) and each adapter translates them to its own
 // persistence. Both sides consume the same op, so they cannot drift.
@@ -11,6 +13,7 @@ export type Op =
   | { kind: 'insert'; table: TableName; row: AnyRow }
   | { kind: 'insertOnce'; table: TableName; row: AnyRow }
   | { kind: 'logSport'; row: SportSession; type?: SportType }
+  | { kind: 'alarmWake'; sessionId: string; wakeAt: string; zone: string }
   | { kind: 'preferences'; row: Preferences }
   | { kind: 'routineOccurrence'; row: Task }
   | { kind: 'completion'; id: string; done: boolean; at: string; date: string; expectedAt?: string | null }
@@ -58,6 +61,17 @@ export function applyOp(s: Snapshot, op: Op): Snapshot {
         ...s, sportTypes: original ? s.sportTypes : [...s.sportTypes, type],
         sports: [...s.sports, { ...op.row, sport_type_id: type.id }],
       }
+    }
+    case 'alarmWake': {
+      const night = s.sleep.find((entry) => entry.id === op.sessionId)
+      if (!night) throw new Error('The original bedtime is unavailable.')
+      if (night.wake_at) return s
+      if (Date.parse(op.wakeAt) <= Date.parse(night.bedtime_at)) throw new Error('Wake time must be after bedtime. Enter a manual wake time.')
+      const wakeDate = dayInZone(op.wakeAt, op.zone)
+      return withList(s, 'sleep', s.sleep.map((entry) => entry.id === op.sessionId
+        ? { ...entry, wake_at: op.wakeAt, wake_date: wakeDate, wake_zone: op.zone,
+          source: 'alarm' as const, alarm_session_id: entry.id, updated_at: op.wakeAt }
+        : entry))
     }
     case 'preferences':
       return { ...s, preferences: [op.row] }

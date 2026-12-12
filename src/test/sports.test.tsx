@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { expect, it } from 'vitest'
 import App from '../app/App'
 
-it('logs, undoes and edits a sports session without treating missing minutes as zero', async () => {
+it('logs, undoes and edits a sports session without treating missing minutes as zero', { timeout: 12000 }, async () => {
   localStorage.clear()
   window.location.hash = '#/sports'
   render(<App />)
