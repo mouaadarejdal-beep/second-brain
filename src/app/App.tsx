@@ -14,6 +14,7 @@ import { Today } from '../features/today/Today'
 import { Todo } from '../features/tasks/Todo'
 import { Program } from '../features/program/Program'
 import { Study } from '../features/study/Study'
+import { Sports } from '../features/sports/Sports'
 import { Stats } from '../features/stats/Stats'
 import { cloudEnabled } from '../lib/supabase'
 import { ThemeProvider } from '../theme/ThemeProvider'
@@ -52,6 +53,7 @@ function Loaded() {
           <Route path="/program" element={<Program />} />
           <Route path="/notes" element={<Notes />} />
           <Route path="/study" element={<Study />} />
+          <Route path="/sports" element={<Sports />} />
           <Route path="/home" element={<Home />} />
           <Route path="/ideas" element={<Ideas />} />
           <Route path="/plan" element={<Plan />} />

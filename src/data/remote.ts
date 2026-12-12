@@ -14,6 +14,8 @@ const TABLE: Record<TableName, string> = {
   notes: 'notes',
   subjects: 'study_subjects',
   focus: 'focus_sessions',
+  sportTypes: 'sport_types',
+  sports: 'sport_sessions',
   routines: 'routines',
   projects: 'projects',
   steps: 'project_steps',
@@ -28,6 +30,8 @@ const BUCKET = 'files'
 const COLS: Record<TableName, string[]> = {
   tags: ['id', 'name', 'color', 'created_at'],
   tasks: ['id', 'title', 'notes', 'scheduled_date', 'done', 'done_at', 'tag_id', 'routine_id', 'routine_date', 'due_date', 'completion_date', 'study_subject_id', 'created_at'],
+  sportTypes: ['id', 'name', 'icon_key', 'preset', 'archived_at', 'created_at'],
+  sports: ['id', 'sport_type_id', 'sport_date', 'duration_minutes', 'notes', 'created_at'],
   focus: ['id', 'task_id', 'subject_id', 'mode', 'start_at', 'end_at', 'focused_seconds', 'activity_date', 'activity_zone', 'outcome'],
   subjects: ['id', 'name', 'tag_id', 'archived_at', 'created_at'],
   notes: ['id', 'title', 'body', 'note_date', 'tag_id', 'study_file_id', 'created_at', 'updated_at'],
@@ -36,7 +40,7 @@ const COLS: Record<TableName, string[]> = {
   projects: ['id', 'name', 'description', 'tag_id', 'target_date', 'status', 'idea_id', 'archived_at', 'created_at'],
   steps: ['id', 'project_id', 'title', 'done', 'position', 'created_at'],
   logs: ['id', 'date', 'mood', 'reflected_at', 'note', 'created_at'],
-  events: ['id', 'title', 'start_at', 'end_at', 'event_zone', 'event_date', 'task_id', 'created_at'],
+  events: ['id', 'title', 'start_at', 'end_at', 'event_zone', 'event_date', 'task_id', 'activity_kind', 'created_at'],
   attachments: ['id', 'parent_id', 'parent_type', 'file_url', 'file_name', 'file_type', 'size', 'subject_id', 'pinned_at', 'created_at'],
 }
 
@@ -67,7 +71,7 @@ export function remoteAdapter(client: SupabaseClient, owner: string): Adapter {
         for (;;) {
           const { data, error } = await client.from(TABLE[name]).select('*').eq('user_id', owner)
             .order('id', { ascending: true }).range(rows.length, rows.length + pageSize - 1)
-          if (error && ['events', 'notes', 'subjects', 'focus'].includes(name) && ['42P01', 'PGRST205'].includes(error.code)) break
+          if (error && ['events', 'notes', 'subjects', 'focus', 'sportTypes', 'sports'].includes(name) && ['42P01', 'PGRST205'].includes(error.code)) break
           if (error) throw error
           if (!data?.length) break
           rows.push(...data)
@@ -89,6 +93,15 @@ export function remoteAdapter(client: SupabaseClient, owner: string): Adapter {
           const row = pick(op.table, op.row as unknown as Record<string, unknown>)
           const { error } = await client.from(TABLE[op.table]).upsert({ ...row, user_id: owner }, { onConflict: 'id', ignoreDuplicates: true })
           if (error) throw error
+          return
+        }
+        case 'logSport': {
+          const { error } = await client.rpc('log_sport', {
+            p_id: op.row.id, p_type: op.row.sport_type_id, p_date: op.row.sport_date,
+            p_created: op.row.created_at, p_preset: op.type?.preset ?? null,
+          })
+          if (error) throw error
+          if (op.type?.preset) return this.load()
           return
         }
         case 'routineOccurrence': {

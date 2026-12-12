@@ -104,6 +104,7 @@ export interface CalendarEvent {
   event_zone: string
   event_date: string
   task_id: string | null
+  activity_kind?: 'study' | 'sports' | null
   created_at: string
 }
 
@@ -139,6 +140,24 @@ export interface FocusSession {
   outcome: 'complete' | 'early'
 }
 
+export interface SportType {
+  id: string
+  name: string
+  icon_key: 'football' | 'gym' | 'run' | 'bike' | 'other'
+  preset: 'football' | 'gym' | null
+  archived_at: string | null
+  created_at: string
+}
+
+export interface SportSession {
+  id: string
+  sport_type_id: string
+  sport_date: string
+  duration_minutes: number | null
+  notes: string | null
+  created_at: string
+}
+
 export interface Snapshot {
   tags: Tag[]
   tasks: Task[]
@@ -147,6 +166,8 @@ export interface Snapshot {
   notes: Note[]
   subjects: StudySubject[]
   focus: FocusSession[]
+  sportTypes: SportType[]
+  sports: SportSession[]
   routines: Routine[]
   projects: Project[]
   steps: ProjectStep[]
@@ -162,6 +183,8 @@ export const emptySnapshot = (): Snapshot => ({
   notes: [],
   subjects: [],
   focus: [],
+  sportTypes: [],
+  sports: [],
   routines: [],
   projects: [],
   steps: [],

@@ -2,14 +2,15 @@
 // snapshot (optimistic UI) and each adapter translates them to its own
 // persistence. Both sides consume the same op, so they cannot drift.
 
-import type { Attachment, CalendarEvent, DailyLog, FocusSession, Idea, Note, Project, ProjectStep, Routine, Snapshot, StudySubject, Tag, Task } from './types'
+import type { Attachment, CalendarEvent, DailyLog, FocusSession, Idea, Note, Project, ProjectStep, Routine, Snapshot, SportSession, SportType, StudySubject, Tag, Task } from './types'
 
-export type TableName = 'tags' | 'tasks' | 'ideas' | 'routines' | 'projects' | 'steps' | 'logs' | 'attachments' | 'events' | 'notes' | 'subjects' | 'focus'
-export type AnyRow = FocusSession | StudySubject | CalendarEvent | Note | Tag | Task | Idea | Routine | Project | ProjectStep | DailyLog | Attachment
+export type TableName = 'tags' | 'tasks' | 'ideas' | 'routines' | 'projects' | 'steps' | 'logs' | 'attachments' | 'events' | 'notes' | 'subjects' | 'focus' | 'sportTypes' | 'sports'
+export type AnyRow = SportSession | SportType | FocusSession | StudySubject | CalendarEvent | Note | Tag | Task | Idea | Routine | Project | ProjectStep | DailyLog | Attachment
 
 export type Op =
   | { kind: 'insert'; table: TableName; row: AnyRow }
   | { kind: 'insertOnce'; table: TableName; row: AnyRow }
+  | { kind: 'logSport'; row: SportSession; type?: SportType }
   | { kind: 'routineOccurrence'; row: Task }
   | { kind: 'completion'; id: string; done: boolean; at: string; date: string; expectedAt?: string | null }
   | { kind: 'schedule'; id: string; patch: Partial<Task>; event: CalendarEvent | null }
@@ -39,6 +40,16 @@ export function applyOp(s: Snapshot, op: Op): Snapshot {
     case 'insertOnce':
       return listOf(s, op.table).some((row) => row.id === op.row.id)
         ? s : withList(s, op.table, [...listOf(s, op.table), op.row])
+    case 'logSport': {
+      if (s.sports.some((session) => session.id === op.row.id)) return s
+      const original = s.sportTypes.find((sport) => sport.id === op.row.sport_type_id || (!!op.type?.preset && sport.preset === op.type.preset))
+      const type = original ?? op.type
+      if (!type || type.archived_at) throw new Error('This sport is unavailable.')
+      return {
+        ...s, sportTypes: original ? s.sportTypes : [...s.sportTypes, type],
+        sports: [...s.sports, { ...op.row, sport_type_id: type.id }],
+      }
+    }
     case 'routineOccurrence':
       return s.tasks.some((task) => task.routine_id === op.row.routine_id &&
         (task.routine_date ?? task.scheduled_date) === op.row.routine_date)

@@ -17,6 +17,7 @@ function AddEvent({ day, close }: { day: string; close: () => void }) {
   const [title, setTitle] = useState('')
   const [start, setStart] = useState('09:00')
   const [end, setEnd] = useState('10:00')
+  const [kind, setKind] = useState<'' | 'sports' | 'study'>('')
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
   const { execute } = useData()
@@ -28,7 +29,7 @@ function AddEvent({ day, close }: { day: string; close: () => void }) {
       setError('')
       try {
         const row = calendarEvent({ title: title.trim(), day, start, end, taskId: null })
-        await execute({ kind: 'insertOnce', table: 'events', row })
+        await execute({ kind: 'insertOnce', table: 'events', row: kind ? { ...row, activity_kind: kind } : row })
         close()
       } catch (failure) {
         setError(failure && typeof failure === 'object' && 'message' in failure ? String(failure.message) : 'Couldn’t save the time block.')
@@ -37,6 +38,9 @@ function AddEvent({ day, close }: { day: string; close: () => void }) {
       <label>Title<input required value={title} onChange={(event) => setTitle(event.target.value)} /></label>
       <label>Starts at<input required type="time" value={start} onChange={(event) => setStart(event.target.value)} /></label>
       <label>Ends at<input required type="time" value={end} onChange={(event) => setEnd(event.target.value)} /></label>
+      <label>Activity<select value={kind} onChange={(event) => setKind(event.target.value as typeof kind)}>
+        <option value="">General</option><option value="study">Study</option><option value="sports">Sports</option>
+      </select></label>
       {error && <p role="alert">{error}</p>}
       <button type="submit" className="momentum-action" disabled={pending}>{pending ? 'Saving…' : 'Save block'}</button>
     </form>
@@ -144,6 +148,9 @@ export function Program() {
           {snap.notes.filter((note) => note.note_date === day).map((note) => <Link key={note.id}
             to={`/notes?date=${day}&note=${note.id}`}>{noteTitle(note)}</Link>)}
         </section>}
+        {snap.sports.some((session) => session.sport_date === day) && <Link to={`/sports?date=${day}`}>
+          {snap.sports.filter((session) => session.sport_date === day).length} sports sessions logged
+        </Link>}
         {snap.focus.some((session) => session.activity_date === day && session.mode === 'work') && <Link to="/study">Focus activity recorded</Link>}
         {snap.logs.find((log) => log.date === day)?.mood && <p>Reflection recorded</p>}
       </section>
