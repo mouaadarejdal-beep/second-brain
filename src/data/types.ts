@@ -170,6 +170,16 @@ export interface SleepEntry {
   updated_at: string
 }
 
+export type ProgressCategory = 'tasks' | 'routines' | 'study' | 'sports' | 'sleep'
+export type Goal = { goal: number | null; weight: number; enabled: boolean }
+
+export interface Preferences {
+  id: string
+  report_zone: string
+  goals: Record<ProgressCategory, Goal>
+  days_off: Record<string, ProgressCategory[]>
+}
+
 export interface Snapshot {
   tags: Tag[]
   tasks: Task[]
@@ -181,6 +191,7 @@ export interface Snapshot {
   sportTypes: SportType[]
   sports: SportSession[]
   sleep: SleepEntry[]
+  preferences: Preferences[]
   routines: Routine[]
   projects: Project[]
   steps: ProjectStep[]
@@ -199,6 +210,7 @@ export const emptySnapshot = (): Snapshot => ({
   sportTypes: [],
   sports: [],
   sleep: [],
+  preferences: [],
   routines: [],
   projects: [],
   steps: [],

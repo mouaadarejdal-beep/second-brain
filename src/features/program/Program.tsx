@@ -3,11 +3,11 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { IconChevronLeft, IconChevronRight, IconPlus } from '../../components/Icons'
 import { MonthGrid } from '../../components/MonthGrid'
 import { Sheet } from '../../components/ui'
-import { agendaFor, calendarEvent, eventTime } from '../../data/calendar'
+import { agendaFor, calendarEvent, completedOn, eventTime } from '../../data/calendar'
 import { durationLabel, sleepMinutes } from '../../data/sleep'
 import { noteTitle } from '../../data/notes'
 import { useData } from '../../data/data-context'
-import { addDays, dateKey, humanDate, monthLabel, monthOf, parseKey, todayKey, validDay, weekStart } from '../../lib/dates'
+import { addDays, dateKey, dayInZone, deviceZone, humanDate, monthLabel, monthOf, parseKey, todayKey, validDay, weekStart } from '../../lib/dates'
 import { useCapture } from '../capture/capture-context'
 import { TaskRow } from '../tasks/TaskRow'
 
@@ -72,6 +72,9 @@ export function Program() {
 
   const agenda = agendaFor(snap, day)
   const night = snap.sleep.find((item) => item.wake_date === day)
+  const zone = snap.preferences[0]?.report_zone ?? deviceZone()
+  const outcomes = snap.tasks.filter((task) => completedOn(task, day, (instant) => dayInZone(instant, zone)) &&
+    !agenda.tasks.some((item) => item.task.id === task.id))
   const count = (key: string) => {
     const items = agendaFor(snap, key)
     return items.tasks.length + items.ideas.length + items.independent.length + snap.notes.filter((note) => note.note_date === key).length
@@ -140,6 +143,9 @@ export function Program() {
           <button type="button" className="momentum-action secondary" onClick={() => capture('note', day)}>Add note</button>
           <button type="button" className="btn" onClick={() => setAdding(true)}>Time block</button>
         </div>
+        {outcomes.length > 0 && <section className="stack"><h3 className="momentum-heading">Completed that day</h3>
+          <ul className="momentum-task-list">{outcomes.map((task) => <TaskRow key={task.id} task={task} />)}</ul>
+        </section>}
         {agenda.ideas.length > 0 && <section className="stack"><h3 className="momentum-heading">Ideas</h3>
           <ul className="momentum-task-list">{agenda.ideas.map((idea) => <li className="momentum-task" key={idea.id}>
             <Link to="/ideas">{idea.content}</Link>

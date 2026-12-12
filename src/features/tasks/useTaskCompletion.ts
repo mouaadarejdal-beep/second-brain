@@ -1,19 +1,20 @@
 import { useToast } from '../../components/toast-context'
 import { useData } from '../../data/data-context'
 import type { Task } from '../../data/types'
-import { todayKey } from '../../lib/dates'
+import { dayInZone, deviceZone } from '../../lib/dates'
 
 export function useTaskCompletion() {
-  const { execute } = useData()
+  const { execute, snap } = useData()
   const toast = useToast()
   return async (task: Task, done = !task.done) => {
     const at = new Date().toISOString()
     const id = task.id
+    const date = dayInZone(at, snap.preferences[0]?.report_zone ?? deviceZone())
     try {
-      await execute({ kind: 'completion', id, done, at, date: todayKey() })
+      await execute({ kind: 'completion', id, done, at, date })
       if (done) {
         const undo = () => {
-          void execute({ kind: 'completion', id, done: false, at, date: todayKey(), expectedAt: at })
+          void execute({ kind: 'completion', id, done: false, at, date, expectedAt: at })
             .then(() => toast('Task restored'))
             .catch(() => toast('Couldn’t undo the completion', { label: 'Retry', run: undo }))
         }

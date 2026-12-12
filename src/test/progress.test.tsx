@@ -1,0 +1,69 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { expect, it } from 'vitest'
+import App from '../app/App'
+import { activityBreakdown, dailyProgress, defaultPreferences } from '../data/progress'
+import { emptySnapshot } from '../data/types'
+import type { FocusSession, SleepEntry, Task } from '../data/types'
+
+const date = '2026-12-11'
+const task: Task = {
+  id: 'task', title: 'Planned', notes: null, scheduled_date: date, done: false, done_at: null,
+  tag_id: null, routine_id: null, created_at: '',
+}
+const work: FocusSession = {
+  id: 'work', mode: 'work', outcome: 'complete', start_at: '2026-12-11T12:00:00Z',
+  end_at: '2026-12-11T12:25:00Z', activity_date: date, activity_zone: 'UTC',
+  task_id: null, subject_id: null, focused_seconds: 1500,
+}
+const night = (id: string, day: string, hours: string): SleepEntry => ({
+  id, wake_at: `${day}T08:00:00Z`, bedtime_at: `${day}T${hours}:00:00Z`, wake_date: day, wake_zone: 'UTC',
+  source: 'manual', alarm_session_id: null, created_at: '', updated_at: '',
+})
+
+it('includes planned zero, caps excess, excludes a day off and missing sleep, and uses configured weights', () => {
+  const preferences = defaultPreferences('local')
+  const snapshot = { ...emptySnapshot(), tasks: [task], focus: [{ ...work, focused_seconds: 3000 }] }
+  expect(dailyProgress(emptySnapshot(), date, preferences).score).toBeNull()
+  const equal = dailyProgress(snapshot, date, preferences)
+  expect(equal.score).toBe(50)
+  expect(equal.rows.find((row) => row.category === 'sleep')?.score).toBeNull()
+  preferences.goals.tasks.weight = 3
+  expect(dailyProgress(snapshot, date, preferences).score).toBe(25)
+  preferences.days_off[date] = ['tasks']
+  expect(dailyProgress(snapshot, date, preferences).score).toBe(100)
+  preferences.goals.study.enabled = false
+  expect(dailyProgress(snapshot, date, preferences).score).toBeNull()
+})
+
+it('calculates the period fixture using recorded units and leaves missing sleep as gaps', () => {
+  const snapshot = {
+    ...emptySnapshot(), tasks: [{ ...task, done: true }, { ...task, id: 'second', done: true }],
+    focus: [work, { ...work, id: 'break', mode: 'break' as const, focused_seconds: 300 }],
+    sports: [{ id: 'sport', sport_type_id: 'football', sport_date: date, notes: null, duration_minutes: null, created_at: '' }],
+    sleep: [night('one', date, '01'), night('two', '2026-12-12', '00')],
+  }
+  const result = activityBreakdown(snapshot, '2026-12-07', '2026-12-14', 'UTC')
+  expect(result.tasks).toHaveLength(2)
+  expect(result.minutes).toBe(25)
+  expect(result.sports).toHaveLength(1)
+  expect(result.sportDurations).toBe(0)
+  expect(result.averageSleep).toBe(450)
+  expect(result.dates.length - result.sleep.length).toBe(5)
+})
+
+it('previews progress controls in Settings and records a day off from Progress', async () => {
+  localStorage.clear()
+  window.location.hash = '#/progress'
+  render(<App />)
+  expect(await screen.findByText('No score yet')).toBeTruthy()
+  const score = await screen.findByRole('region', { name: 'Daily progress score' })
+  fireEvent.click(within(score).getByLabelText('Tasks day off'))
+  expect(await within(score).findByText('Day off')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+  const settings = await screen.findByRole('dialog', { name: 'Settings' })
+  fireEvent.click(within(settings).getByText('Progress', { exact: true }))
+  expect(within(settings).getByRole('region', { name: 'Score preview' })).toBeTruthy()
+  fireEvent.click(within(settings).getByLabelText('Include study'))
+  fireEvent.click(within(settings).getByRole('button', { name: 'Save progress settings' }))
+  expect(await within(settings).findByText('Progress settings saved.')).toBeTruthy()
+})

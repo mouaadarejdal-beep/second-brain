@@ -380,3 +380,14 @@
   .today-summary > .today-task-metric { display: grid; }
   .today-summary > .today-review-metric { display: none; }
 }
+
+.score-value { margin: 0; font-family: var(--font-digits); font-weight: 700; font-size: clamp(2rem, 6vw, 4rem); line-height: 1.12; color: var(--accent); }
+.score-value small { font-size: .4em; color: var(--muted); }
+.score-row { display: grid; grid-template-columns: 1fr 1.5fr auto; gap: 8px; padding-block: 11px; border-top: 1px solid var(--line); }
+.score-row > span { color: var(--muted); }
+.progress-fieldset { margin: 0; min-width: 0; border: 1px solid var(--line); border-radius: 6px; }
+.progress-check, .momentum-form label.progress-check { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.progress-check input, .momentum-form .progress-check input { width: auto; min-height: 0; }
+.progress-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.progress-metric { display: grid; gap: 6px; padding: 10px; background: var(--tint); border-radius: 6px; overflow-wrap: anywhere; }
+.progress-metric > strong { font-family: var(--font-digits); font-size: 1.35rem; }

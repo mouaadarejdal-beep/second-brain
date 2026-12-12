@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { IconLogOut, IconMonitor, IconMoon, IconSun, IconTrash } from '../../components/Icons'
 import { Sheet } from '../../components/ui'
+import { ProgressSettingsSection } from '../progress/DailyScore'
 import { useData } from '../../data/data-context'
 import { TAG_COLORS } from '../../data/types'
 import { useSession } from '../auth/session'
@@ -128,6 +129,7 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
         <h3>Tags</h3>
         <p className="muted small">Tags color-code tasks, ideas, and the calendar.</p>
         <TagManager />
+      <ProgressSettingsSection />
       </section>
 
       <section className="set-sec">

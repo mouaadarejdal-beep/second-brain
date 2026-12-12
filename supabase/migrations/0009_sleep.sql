@@ -11,7 +11,7 @@ create table public.sleep_entries (
   updated_at timestamptz not null default now(),
   unique (user_id, wake_date),
   unique (user_id, alarm_session_id),
-  check ((wake_at is null and wake_date is null) or (wake_at > bedtime_at and wake_date is not null)),
+  check ((wake_at is null and wake_date is null) or (wake_at is not null and wake_at > bedtime_at and wake_date is not null)),
   check (source = 'manual' or alarm_session_id is not null)
 );
 

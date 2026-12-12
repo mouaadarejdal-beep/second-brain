@@ -35,6 +35,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState('')
   const saving = useRef<string | null>(null)
   const toast = useToast()
+  const zone = snap.preferences[0]?.report_zone ?? deviceZone()
 
   const persist = useCallback((value: ActiveFocus | null) => {
     try {
@@ -124,7 +125,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     const value = {
       id: uid(), title: task?.title ?? (mode === 'work' ? 'Focus session' : 'Five-minute break'),
       taskId: task?.id ?? null, subjectId: subject ?? task?.study_subject_id ?? null,
-      mode, start: now, planned, remaining: planned, deadline: now + planned, zone: deviceZone(),
+      mode, start: now, planned, remaining: planned, deadline: now + planned, zone,
     }
     setError('')
     if (persist(value)) {
@@ -132,7 +133,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
       setExpanded(true)
       toast(mode === 'work' ? 'Focus started' : 'Break started')
     } else setExpanded(true)
-  }, [key, persist, toast])
+  }, [key, persist, toast, zone])
 
   function toggle() {
     const current = readTimer(key)

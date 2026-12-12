@@ -56,7 +56,7 @@ export function Today() {
           <div><span>Sleep</span><Link to={`/sleep?date=${day}`}>{night ? durationLabel(sleepMinutes(night)!) : 'No entry'}</Link></div>
           <div className="today-task-metric"><span>Tasks</span><strong>{agenda.tasks.filter(({ task }) => task.done).length} of {agenda.tasks.length}</strong></div>
           <div><span>Study</span><Link to="/study">{Math.floor(snap.focus.filter((session) => session.mode === 'work' && session.activity_date === day).reduce((sum, session) => sum + session.focused_seconds, 0) / 60)} min</Link></div>
-          <div className="today-review-metric"><span>Review</span><Link to="/stats">This week</Link></div>
+          <div className="today-review-metric"><span>Review</span><Link to="/progress">This week</Link></div>
         </section>
         <section className="today-complete">
           <h2 className="momentum-heading">Completed</h2>

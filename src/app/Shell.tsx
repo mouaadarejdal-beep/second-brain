@@ -21,7 +21,7 @@ const LEGACY = [
 ]
 
 const NOTES = { to: '/notes', label: 'Notes', icon: IconPencil }
-const MODULES: typeof LEGACY = [{ to: '/study', label: 'Study', icon: IconCompass }, { to: '/sports', label: 'Sports', icon: IconFlame }, NOTES, { to: '/sleep', label: 'Sleep', icon: IconMoon }]
+const MODULES: typeof LEGACY = [{ to: '/study', label: 'Study', icon: IconCompass }, { to: '/sports', label: 'Sports', icon: IconFlame }, NOTES, { to: '/sleep', label: 'Sleep', icon: IconMoon }, { to: '/progress', label: 'Progress', icon: IconChart }]
 const PHONE: typeof LEGACY = [NOTES]
 
 function Brand() {

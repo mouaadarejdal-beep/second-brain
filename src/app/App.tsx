@@ -16,6 +16,7 @@ import { Program } from '../features/program/Program'
 import { Study } from '../features/study/Study'
 import { Sleep } from '../features/sleep/Sleep'
 import { Sports } from '../features/sports/Sports'
+import { Progress } from '../features/progress/Progress'
 import { Stats } from '../features/stats/Stats'
 import { cloudEnabled } from '../lib/supabase'
 import { ThemeProvider } from '../theme/ThemeProvider'
@@ -56,6 +57,7 @@ function Loaded() {
           <Route path="/study" element={<Study />} />
           <Route path="/sports" element={<Sports />} />
           <Route path="/sleep" element={<Sleep />} />
+          <Route path="/progress" element={<Progress />} />
           <Route path="/home" element={<Home />} />
           <Route path="/ideas" element={<Ideas />} />
           <Route path="/plan" element={<Plan />} />
