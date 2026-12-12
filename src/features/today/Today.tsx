@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { IconArrowRight, IconCheck, IconPlus } from '../../components/Icons'
 import { agendaFor, completedOn, eventTime } from '../../data/calendar'
+import { durationLabel, sleepMinutes } from '../../data/sleep'
 import { useData } from '../../data/data-context'
 import { dateKey, dayInZone, deviceZone } from '../../lib/dates'
 import { useNow } from '../../lib/useNow'
@@ -23,6 +24,7 @@ export function Today() {
   const [selected, setSelected] = useState<(typeof PHASES)[number] | null>(null)
   const phase = selected ?? (now.getHours() < 12 ? 'Morning' : now.getHours() >= 20 ? 'Evening' : 'Day')
   const agenda = agendaFor(snap, day)
+  const night = snap.sleep.find((entry) => entry.wake_date === day)
   const pending = agenda.tasks.filter(({ task }) => !task.done)
   const priority = pending[0]
   const completed = snap.tasks.filter((task) => completedOn(task, day, (instant) => dayInZone(instant, deviceZone())))
@@ -32,6 +34,10 @@ export function Today() {
     <div className="momentum-segment today-phase" aria-label="Time of day">
       {PHASES.map((value) => <button type="button" key={value} aria-pressed={value === phase} onClick={() => setSelected(value)}>{value}</button>)}
     </div>
+    {phase === 'Morning' && night && <section className="momentum-card momentum-actions">
+      <strong>{durationLabel(sleepMinutes(night)!)} sleep{night.source === 'alarm' ? ' estimate' : ''}</strong>
+      <Link to={`/sleep?date=${day}`}>Edit sleep times</Link>
+    </section>}
     <div className="momentum-today">
       <div className="momentum-today-main">
         <section className="momentum-priority">
@@ -47,9 +53,10 @@ export function Today() {
           </div>
         </section>
         <section className="momentum-card today-summary" aria-label="Daily review">
-          <div><span>Tasks</span><strong>{agenda.tasks.filter(({ task }) => task.done).length} of {agenda.tasks.length}</strong></div>
+          <div><span>Sleep</span><Link to={`/sleep?date=${day}`}>{night ? durationLabel(sleepMinutes(night)!) : 'No entry'}</Link></div>
+          <div className="today-task-metric"><span>Tasks</span><strong>{agenda.tasks.filter(({ task }) => task.done).length} of {agenda.tasks.length}</strong></div>
           <div><span>Study</span><Link to="/study">{Math.floor(snap.focus.filter((session) => session.mode === 'work' && session.activity_date === day).reduce((sum, session) => sum + session.focused_seconds, 0) / 60)} min</Link></div>
-          <div><span>Review</span><Link to="/stats">This week</Link></div>
+          <div className="today-review-metric"><span>Review</span><Link to="/stats">This week</Link></div>
         </section>
         <section className="today-complete">
           <h2 className="momentum-heading">Completed</h2>
@@ -66,7 +73,10 @@ export function Today() {
             {pending.length === 1 && !agenda.independent.length && <li className="momentum-task">Your priority is the only task left today.</li>}
           </ul> : <p className="muted">Your agenda is clear.</p>}
         </section>
-        {phase === 'Evening' && <ReflectionCard today={day} />}
+        {phase === 'Evening' && <div className="stack">
+          <ReflectionCard today={day} />
+          <Link className="momentum-action secondary" to="/sleep">Record bedtime</Link>
+        </div>}
       </div>
     </div>
   </div>

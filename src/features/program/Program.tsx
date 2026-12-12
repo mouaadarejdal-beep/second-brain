@@ -4,6 +4,7 @@ import { IconChevronLeft, IconChevronRight, IconPlus } from '../../components/Ic
 import { MonthGrid } from '../../components/MonthGrid'
 import { Sheet } from '../../components/ui'
 import { agendaFor, calendarEvent, eventTime } from '../../data/calendar'
+import { durationLabel, sleepMinutes } from '../../data/sleep'
 import { noteTitle } from '../../data/notes'
 import { useData } from '../../data/data-context'
 import { addDays, dateKey, humanDate, monthLabel, monthOf, parseKey, todayKey, validDay, weekStart } from '../../lib/dates'
@@ -70,6 +71,7 @@ export function Program() {
   }
 
   const agenda = agendaFor(snap, day)
+  const night = snap.sleep.find((item) => item.wake_date === day)
   const count = (key: string) => {
     const items = agendaFor(snap, key)
     return items.tasks.length + items.ideas.length + items.independent.length + snap.notes.filter((note) => note.note_date === key).length
@@ -151,6 +153,7 @@ export function Program() {
         {snap.sports.some((session) => session.sport_date === day) && <Link to={`/sports?date=${day}`}>
           {snap.sports.filter((session) => session.sport_date === day).length} sports sessions logged
         </Link>}
+        {night && <Link to={`/sleep?date=${day}`}>Sleep · {durationLabel(sleepMinutes(night)!)}</Link>}
         {snap.focus.some((session) => session.activity_date === day && session.mode === 'work') && <Link to="/study">Focus activity recorded</Link>}
         {snap.logs.find((log) => log.date === day)?.mood && <p>Reflection recorded</p>}
       </section>

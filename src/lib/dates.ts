@@ -89,10 +89,19 @@ export function localInput(instant: string): string {
   return `${dateKey(value)}T${pad(value.getHours())}:${pad(value.getMinutes())}`
 }
 
-export function localInstant(input: string): string {
+export function localInstant(input: string, occurrence: 'first' | 'second' | 'reject' = 'reject'): string {
   const value = new Date(input)
   if (!Number.isFinite(value.valueOf()) || localInput(value.toISOString()) !== input) {
     throw new Error('Choose a valid local date and time.')
+  }
+  const later = new Date(value.valueOf() + 3 * 60 * 60_000)
+  const change = later.getTimezoneOffset() - value.getTimezoneOffset()
+  if (change > 0) {
+    const repeated = new Date(value.valueOf() + change * 60_000)
+    if (localInput(repeated.toISOString()) === input) {
+      if (occurrence === 'reject') throw new Error('This time occurs twice after a clock change. Choose an unambiguous time.')
+      if (occurrence === 'second') return repeated.toISOString()
+    }
   }
   return value.toISOString()
 }

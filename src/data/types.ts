@@ -158,6 +158,18 @@ export interface SportSession {
   created_at: string
 }
 
+export interface SleepEntry {
+  id: string
+  bedtime_at: string
+  wake_at: string | null
+  wake_date: string | null
+  wake_zone: string
+  source: 'manual' | 'alarm'
+  alarm_session_id: string | null
+  created_at: string
+  updated_at: string
+}
+
 export interface Snapshot {
   tags: Tag[]
   tasks: Task[]
@@ -168,6 +180,7 @@ export interface Snapshot {
   focus: FocusSession[]
   sportTypes: SportType[]
   sports: SportSession[]
+  sleep: SleepEntry[]
   routines: Routine[]
   projects: Project[]
   steps: ProjectStep[]
@@ -185,6 +198,7 @@ export const emptySnapshot = (): Snapshot => ({
   focus: [],
   sportTypes: [],
   sports: [],
+  sleep: [],
   routines: [],
   projects: [],
   steps: [],

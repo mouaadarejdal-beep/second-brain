@@ -16,6 +16,7 @@ const TABLE: Record<TableName, string> = {
   focus: 'focus_sessions',
   sportTypes: 'sport_types',
   sports: 'sport_sessions',
+  sleep: 'sleep_entries',
   routines: 'routines',
   projects: 'projects',
   steps: 'project_steps',
@@ -31,6 +32,7 @@ const COLS: Record<TableName, string[]> = {
   tags: ['id', 'name', 'color', 'created_at'],
   tasks: ['id', 'title', 'notes', 'scheduled_date', 'done', 'done_at', 'tag_id', 'routine_id', 'routine_date', 'due_date', 'completion_date', 'study_subject_id', 'created_at'],
   sportTypes: ['id', 'name', 'icon_key', 'preset', 'archived_at', 'created_at'],
+  sleep: ['id', 'bedtime_at', 'wake_at', 'wake_date', 'wake_zone', 'source', 'alarm_session_id', 'created_at', 'updated_at'],
   sports: ['id', 'sport_type_id', 'sport_date', 'duration_minutes', 'notes', 'created_at'],
   focus: ['id', 'task_id', 'subject_id', 'mode', 'start_at', 'end_at', 'focused_seconds', 'activity_date', 'activity_zone', 'outcome'],
   subjects: ['id', 'name', 'tag_id', 'archived_at', 'created_at'],
@@ -71,7 +73,7 @@ export function remoteAdapter(client: SupabaseClient, owner: string): Adapter {
         for (;;) {
           const { data, error } = await client.from(TABLE[name]).select('*').eq('user_id', owner)
             .order('id', { ascending: true }).range(rows.length, rows.length + pageSize - 1)
-          if (error && ['events', 'notes', 'subjects', 'focus', 'sportTypes', 'sports'].includes(name) && ['42P01', 'PGRST205'].includes(error.code)) break
+          if (error && ['events', 'notes', 'subjects', 'focus', 'sportTypes', 'sports', 'sleep'].includes(name) && ['42P01', 'PGRST205'].includes(error.code)) break
           if (error) throw error
           if (!data?.length) break
           rows.push(...data)

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { IconArchive, IconBulb, IconCalendar, IconChart, IconCheck, IconCompass, IconFlame, IconGear, IconHome, IconPencil } from '../components/Icons'
+import { IconArchive, IconBulb, IconCalendar, IconChart, IconCheck, IconCompass, IconFlame, IconGear, IconHome, IconMoon, IconPencil } from '../components/Icons'
 import { Sheet } from '../components/ui'
 import { useData } from '../data/data-context'
 import { CaptureFAB } from '../features/capture/CaptureFAB'
@@ -21,7 +21,7 @@ const LEGACY = [
 ]
 
 const NOTES = { to: '/notes', label: 'Notes', icon: IconPencil }
-const MODULES: typeof LEGACY = [{ to: '/study', label: 'Study', icon: IconCompass }, { to: '/sports', label: 'Sports', icon: IconFlame }, NOTES]
+const MODULES: typeof LEGACY = [{ to: '/study', label: 'Study', icon: IconCompass }, { to: '/sports', label: 'Sports', icon: IconFlame }, NOTES, { to: '/sleep', label: 'Sleep', icon: IconMoon }]
 const PHONE: typeof LEGACY = [NOTES]
 
 function Brand() {

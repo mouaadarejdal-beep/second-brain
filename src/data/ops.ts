@@ -2,10 +2,10 @@
 // snapshot (optimistic UI) and each adapter translates them to its own
 // persistence. Both sides consume the same op, so they cannot drift.
 
-import type { Attachment, CalendarEvent, DailyLog, FocusSession, Idea, Note, Project, ProjectStep, Routine, Snapshot, SportSession, SportType, StudySubject, Tag, Task } from './types'
+import type { Attachment, CalendarEvent, DailyLog, FocusSession, Idea, Note, Project, ProjectStep, Routine, SleepEntry, Snapshot, SportSession, SportType, StudySubject, Tag, Task } from './types'
 
-export type TableName = 'tags' | 'tasks' | 'ideas' | 'routines' | 'projects' | 'steps' | 'logs' | 'attachments' | 'events' | 'notes' | 'subjects' | 'focus' | 'sportTypes' | 'sports'
-export type AnyRow = SportSession | SportType | FocusSession | StudySubject | CalendarEvent | Note | Tag | Task | Idea | Routine | Project | ProjectStep | DailyLog | Attachment
+export type TableName = 'tags' | 'tasks' | 'ideas' | 'routines' | 'projects' | 'steps' | 'logs' | 'attachments' | 'events' | 'notes' | 'subjects' | 'focus' | 'sportTypes' | 'sports' | 'sleep'
+export type AnyRow = SleepEntry | SportSession | SportType | FocusSession | StudySubject | CalendarEvent | Note | Tag | Task | Idea | Routine | Project | ProjectStep | DailyLog | Attachment
 
 export type Op =
   | { kind: 'insert'; table: TableName; row: AnyRow }
@@ -30,6 +30,14 @@ function listOf(s: Snapshot, table: TableName): AnyRow[] {
 }
 
 function withList(s: Snapshot, table: TableName, rows: AnyRow[]): Snapshot {
+  if (table === 'sleep') {
+    const dates = new Set<string>()
+    for (const { wake_date } of rows as SleepEntry[]) {
+      if (!wake_date) continue
+      if (dates.has(wake_date)) throw new Error('This wake date already has a sleep record. Edit that night or choose another date.')
+      dates.add(wake_date)
+    }
+  }
   return { ...s, [table]: rows }
 }
 
