@@ -1,9 +1,11 @@
-// On-device adapter: snapshot JSON in localStorage, blobs in IndexedDB.
+// On-device adapter. Metadata and legacy file blobs use separate IndexedDB databases.
 // Zero setup — this is what runs until Supabase keys exist in .env.
 
 import { idbDelete, idbGet, idbPut } from '../lib/idb'
 import { uid } from '../lib/ids'
 import type { Adapter } from './adapter'
+import { applyOp } from './ops'
+import { transactState } from './state-db'
 import type { Snapshot, Tag } from './types'
 import { emptySnapshot } from './types'
 
@@ -31,31 +33,32 @@ function starterTags(): Tag[] {
   ]
 }
 
+export function readLegacySnapshot(raw: string | null): Snapshot {
+  if (raw === null) return { ...emptySnapshot(), tags: starterTags() }
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error()
+    const snapshot = { ...emptySnapshot(), ...parsed } as Snapshot
+    for (const table of Object.keys(emptySnapshot()) as (keyof Snapshot)[]) {
+      const rows = snapshot[table]
+      if (!Array.isArray(rows) || rows.some((row) => !row || typeof row.id !== 'string')) throw new Error()
+    }
+    snapshot.ideas = snapshot.ideas.map((idea) => ({
+      ...idea, scheduled_date: idea.scheduled_date ?? null, archived_at: idea.archived_at ?? null,
+    }))
+    snapshot.tasks = snapshot.tasks.map((task) => ({ ...task, routine_id: task.routine_id ?? null }))
+    return snapshot
+  } catch {
+    throw new Error('The saved workspace could not be read. Your original data is still on this device.')
+  }
+}
+
 export function localAdapter(): Adapter {
+  const initial = () => readLegacySnapshot(localStorage.getItem(KEY))
   return {
     mode: 'local',
-
-    async load() {
-      const raw = localStorage.getItem(KEY)
-      if (!raw) {
-        const seeded = { ...emptySnapshot(), tags: starterTags() }
-        localStorage.setItem(KEY, JSON.stringify(seeded))
-        return seeded
-      }
-      try {
-        const s = { ...emptySnapshot(), ...(JSON.parse(raw) as Partial<Snapshot>) }
-        // v1 snapshots predate these fields — default them in place.
-        s.ideas = s.ideas.map((i) => ({ ...i, scheduled_date: i.scheduled_date ?? null, archived_at: i.archived_at ?? null }))
-        s.tasks = s.tasks.map((t) => ({ ...t, routine_id: t.routine_id ?? null }))
-        return s
-      } catch {
-        return emptySnapshot()
-      }
-    },
-
-    async commit(_op, next) {
-      localStorage.setItem(KEY, JSON.stringify(next))
-    },
+    load: () => transactState(initial),
+    commit: (op) => transactState(initial, (current) => applyOp(current, op)),
 
     async putFile(att, blob) {
       await idbPut(att.id, blob)

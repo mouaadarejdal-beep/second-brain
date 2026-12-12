@@ -38,16 +38,13 @@ function pick(table: TableName, row: Record<string, unknown>): Record<string, un
   return out
 }
 
-export function remoteAdapter(client: SupabaseClient): Adapter {
+export function remoteAdapter(client: SupabaseClient, owner: string): Adapter {
   const signedUrls = new Map<string, { url: string; expires: number }>()
-  let userId: string | null = null
 
   async function requireUserId(): Promise<string> {
-    if (userId) return userId
-    const { data, error } = await client.auth.getUser()
-    if (error || !data.user) throw error ?? new Error('Not signed in')
-    userId = data.user.id
-    return userId
+    const { data, error } = await client.auth.getSession()
+    if (error || data.session?.user.id !== owner) throw error ?? new Error('This workspace is no longer signed in.')
+    return owner
   }
 
   return {
@@ -55,32 +52,37 @@ export function remoteAdapter(client: SupabaseClient): Adapter {
 
     async load() {
       const names: TableName[] = ['tags', 'tasks', 'ideas', 'routines', 'projects', 'steps', 'logs', 'attachments']
-      const results = await Promise.all(
-        names.map((n) => client.from(TABLE[n]).select('*').order('created_at', { ascending: true })),
-      )
-      const snap: Record<string, unknown> = {}
-      names.forEach((n, i) => {
-        const { data, error } = results[i]
-        if (error) throw error
-        snap[n] = data ?? []
-      })
-      return snap as unknown as Snapshot
+      await requireUserId()
+      const results = await Promise.all(names.map(async (name) => {
+        const rows: unknown[] = []
+        const pageSize = 250
+        for (;;) {
+          const { data, error } = await client.from(TABLE[name]).select('*').eq('user_id', owner)
+            .order('id', { ascending: true }).range(rows.length, rows.length + pageSize - 1)
+          if (error) throw error
+          if (!data?.length) break
+          rows.push(...data)
+        }
+        return [name, rows]
+      }))
+      return Object.fromEntries(results) as unknown as Snapshot
     },
 
     async commit(op: Op) {
+      await requireUserId()
       switch (op.kind) {
         case 'insert': {
-          const { error } = await client.from(TABLE[op.table]).insert(pick(op.table, op.row as unknown as Record<string, unknown>))
+          const { error } = await client.from(TABLE[op.table]).insert({ ...pick(op.table, op.row as unknown as Record<string, unknown>), user_id: owner })
           if (error) throw error
           return
         }
         case 'update': {
-          const { error } = await client.from(TABLE[op.table]).update(pick(op.table, op.patch)).eq('id', op.id)
+          const { error } = await client.from(TABLE[op.table]).update(pick(op.table, op.patch)).eq('id', op.id).eq('user_id', owner)
           if (error) throw error
           return
         }
         case 'remove': {
-          const { error } = await client.from(TABLE[op.table]).delete().eq('id', op.id)
+          const { error } = await client.from(TABLE[op.table]).delete().eq('id', op.id).eq('user_id', owner)
           if (error) throw error
           return
         }
@@ -96,23 +98,23 @@ export function remoteAdapter(client: SupabaseClient): Adapter {
         }
         case 'deleteTag': {
           // FK is ON DELETE SET NULL — items survive, lose their color.
-          const { error } = await client.from('tags').delete().eq('id', op.id)
+          const { error } = await client.from('tags').delete().eq('id', op.id).eq('user_id', owner)
           if (error) throw error
           return
         }
         case 'removeItem': {
           if (op.attachmentIds.length > 0) {
-            const { error: attErr } = await client.from('attachments').delete().in('id', op.attachmentIds)
+            const { error: attErr } = await client.from('attachments').delete().in('id', op.attachmentIds).eq('user_id', owner)
             if (attErr) throw attErr
           }
-          const { error } = await client.from(TABLE[op.table]).delete().eq('id', op.id)
+          const { error } = await client.from(TABLE[op.table]).delete().eq('id', op.id).eq('user_id', owner)
           if (error) throw error
           return
         }
         case 'removeProject': {
-          const { error: stepErr } = await client.from('project_steps').delete().eq('project_id', op.id)
+          const { error: stepErr } = await client.from('project_steps').delete().eq('project_id', op.id).eq('user_id', owner)
           if (stepErr) throw stepErr
-          const { error } = await client.from('projects').delete().eq('id', op.id)
+          const { error } = await client.from('projects').delete().eq('id', op.id).eq('user_id', owner)
           if (error) throw error
           return
         }
@@ -133,6 +135,7 @@ export function remoteAdapter(client: SupabaseClient): Adapter {
     },
 
     async fileUrl(att) {
+      await requireUserId()
       // Queued or still on-device: serve the local blob.
       if (!att.file_url || att.file_url.startsWith('idb:')) {
         const blob = await idbGet(att.id)

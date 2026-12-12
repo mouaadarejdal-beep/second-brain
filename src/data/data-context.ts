@@ -1,11 +1,15 @@
 import { createContext, useContext } from 'react'
 import type { Attachment, Idea, Mood, Project, ProjectStep, Routine, Snapshot, Tag, Task } from './types'
 import { emptySnapshot } from './types'
+import type { Op } from './ops'
 
 export interface DataApi {
   snap: Snapshot
   ready: boolean
   loadError: string | null
+  hasSnapshot: boolean
+  owner: string
+  execute(op: Op): Promise<void>
   mode: 'local' | 'cloud'
   reload(): void
 
@@ -56,6 +60,9 @@ export const DataContext = createContext<DataApi>({
   snap: emptySnapshot(),
   ready: false,
   loadError: null,
+  hasSnapshot: false,
+  owner: 'local',
+  execute: async () => {},
   mode: 'local',
   reload: noop,
   addTask: noop,

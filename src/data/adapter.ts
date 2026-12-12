@@ -9,8 +9,8 @@ import type { Attachment, Snapshot } from './types'
 export interface Adapter {
   mode: 'local' | 'cloud'
   load(): Promise<Snapshot>
-  /** Persist one op; `next` is the full post-op snapshot (used by local). */
-  commit(op: Op, next: Snapshot): Promise<void>
+  /** Commit one operation and return the canonical snapshot when available. */
+  commit(op: Op): Promise<Snapshot | void>
   /** Store a blob; returns a row patch (e.g. file_url) or null if queued. */
   putFile(att: Attachment, blob: Blob): Promise<Partial<Attachment> | null>
   /** Resolve something an <img>/<a> can load. */

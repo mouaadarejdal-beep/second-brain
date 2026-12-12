@@ -22,9 +22,9 @@ function Boot({ label }: { label: string }) {
 }
 
 function Loaded() {
-  const { ready, loadError, reload } = useData()
+  const { ready, loadError, hasSnapshot, reload } = useData()
   if (!ready) return <Boot label="Waking up…" />
-  if (loadError) {
+  if (loadError && !hasSnapshot) {
     return (
       <div className="boot">
         <span aria-hidden="true">🧠</span>
@@ -38,6 +38,7 @@ function Loaded() {
   return (
     <HashRouter>
       <Shell>
+        {loadError && <p className="sync-warning" role="alert">Refresh failed. Showing your last loaded data. <button type="button" className="btn small" onClick={reload}>Retry</button></p>}
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/ideas" element={<Ideas />} />
@@ -57,7 +58,7 @@ function Gate() {
     if (session === null) return <SignIn />
   }
   return (
-    <DataProvider>
+    <DataProvider key={session?.user.id ?? 'local'} owner={session?.user.id ?? 'local'}>
       <Loaded />
     </DataProvider>
   )

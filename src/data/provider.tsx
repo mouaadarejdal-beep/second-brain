@@ -22,11 +22,11 @@ function errMsg(e: unknown): string {
   return 'something went wrong'
 }
 
-export function DataProvider({ children }: { children: ReactNode }) {
+export function DataProvider({ children, owner = 'local' }: { children: ReactNode; owner?: string }) {
   const toast = useToast()
   const adapterRef = useRef<Adapter | null>(null)
   if (adapterRef.current === null) {
-    adapterRef.current = supabase ? remoteAdapter(supabase) : localAdapter()
+    adapterRef.current = supabase ? remoteAdapter(supabase, owner) : localAdapter()
   }
   const adapter = adapterRef.current
 
@@ -40,35 +40,64 @@ export function DataProvider({ children }: { children: ReactNode }) {
     setSnap(next)
   }, [])
 
+  const confirmed = useRef(snap)
+  const pending = useRef<Op[]>([])
+  const writes = useRef(Promise.resolve())
+  const generation = useRef(0)
+  const active = useRef(true)
+  const [hasSnapshot, setHasSnapshot] = useState(false)
+
+  useEffect(() => {
+    active.current = true
+    return () => {
+      active.current = false
+    }
+  }, [])
+
   const reload = useCallback(() => {
-    adapter
-      .load()
-      .then((s) => {
-        setSnapshot(s)
+    const request = ++generation.current
+    void writes.current.then(async () => {
+      if (!active.current || request !== generation.current) return
+      try {
+        const loaded = await adapter.load()
+        if (!active.current || request !== generation.current) return
+        confirmed.current = loaded
+        setSnapshot(pending.current.reduce(applyOp, loaded))
+        setHasSnapshot(true)
         setLoadError(null)
         setReady(true)
-      })
-      .catch((e) => {
+      } catch (e) {
+        if (!active.current || request !== generation.current) return
         setLoadError(errMsg(e))
         setReady(true)
-      })
+      }
+    })
   }, [adapter, setSnapshot])
 
   useEffect(reload, [reload])
 
-  // Optimistic write: apply locally, persist, and on failure resync from the
-  // source of truth (simpler and safer than patch-level rollback).
-  const commitOp = useCallback(
-    (op: Op) => {
-      const next = applyOp(snapRef.current, op)
-      setSnapshot(next)
-      adapter.commit(op, next).catch((e) => {
-        toast(`Couldn't save — ${errMsg(e)}`)
-        reload()
-      })
-    },
-    [adapter, reload, setSnapshot, toast],
-  )
+  const execute = useCallback((op: Op): Promise<void> => {
+    generation.current++
+    pending.current.push(op)
+    setSnapshot(applyOp(snapRef.current, op))
+    const persist = writes.current.then(async () => {
+      if (!active.current) throw new Error('This workspace is closed.')
+      const canonical = await adapter.commit(op)
+      confirmed.current = canonical ?? applyOp(confirmed.current, op)
+    })
+    const settle = () => {
+      pending.current = pending.current.filter((entry) => entry !== op)
+      if (active.current) setSnapshot(pending.current.reduce(applyOp, confirmed.current))
+    }
+    writes.current = persist.then(settle, settle)
+    return persist.then(() => undefined)
+  }, [adapter, setSnapshot])
+
+  const commitOp = useCallback((op: Op) => {
+    void execute(op).catch((e) => {
+      if (active.current) toast(`Couldn't save — ${errMsg(e)}`)
+    })
+  }, [execute, toast])
 
   // Cloud freshness: refetch when the window regains focus (device hopping),
   // and retry queued attachment uploads when the network returns.
@@ -129,7 +158,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }, [commitOp])
 
   useEffect(() => {
-    if (!ready) return
+    if (!hasSnapshot) return
     materializeRoutines()
     const onVisible = () => {
       if (document.visibilityState === 'visible') materializeRoutines()
@@ -140,7 +169,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       document.removeEventListener('visibilitychange', onVisible)
       clearInterval(timer)
     }
-  }, [ready, materializeRoutines])
+  }, [hasSnapshot, materializeRoutines])
 
   const api = useMemo<DataApi>(() => {
     const nowIso = () => new Date().toISOString()
@@ -149,6 +178,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
       snap,
       ready,
       loadError,
+      hasSnapshot,
+      owner,
+      execute,
       mode: adapter.mode,
       reload,
 
@@ -385,7 +417,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         supabase?.auth.signOut()
       },
     }
-  }, [adapter, commitOp, loadError, ready, reload, snap, toast])
+  }, [adapter, commitOp, execute, hasSnapshot, loadError, owner, ready, reload, snap, toast])
 
   return <DataContext.Provider value={api}>{children}</DataContext.Provider>
 }
