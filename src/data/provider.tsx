@@ -16,6 +16,12 @@ import { remoteAdapter } from './remote'
 import type { Attachment, Routine, Snapshot, Task } from './types'
 import { emptySnapshot } from './types'
 
+function replay(snapshot: Snapshot, operations: Op[]) {
+  return operations.reduce((current, op) => {
+    try { return applyOp(current, op) } catch { return current }
+  }, snapshot)
+}
+
 function errMsg(e: unknown): string {
   if (e instanceof Error) return e.message
   if (e && typeof e === 'object' && 'message' in e) return String((e as { message: unknown }).message)
@@ -62,7 +68,7 @@ export function DataProvider({ children, owner = 'local' }: { children: ReactNod
         const loaded = await adapter.load()
         if (!active.current || request !== generation.current) return
         confirmed.current = loaded
-        setSnapshot(pending.current.reduce(applyOp, loaded))
+        setSnapshot(replay(loaded, pending.current))
         setHasSnapshot(true)
         setLoadError(null)
         setReady(true)
@@ -77,9 +83,15 @@ export function DataProvider({ children, owner = 'local' }: { children: ReactNod
   useEffect(reload, [reload])
 
   const execute = useCallback((op: Op): Promise<void> => {
+    let optimistic: Snapshot
+    try {
+      optimistic = applyOp(snapRef.current, op)
+    } catch (error) {
+      return Promise.reject(error)
+    }
     generation.current++
     pending.current.push(op)
-    setSnapshot(applyOp(snapRef.current, op))
+    setSnapshot(optimistic)
     const persist = writes.current.then(async () => {
       if (!active.current) throw new Error('This workspace is closed.')
       const canonical = await adapter.commit(op)
@@ -87,7 +99,7 @@ export function DataProvider({ children, owner = 'local' }: { children: ReactNod
     })
     const settle = () => {
       pending.current = pending.current.filter((entry) => entry !== op)
-      if (active.current) setSnapshot(pending.current.reduce(applyOp, confirmed.current))
+      if (active.current) setSnapshot(replay(confirmed.current, pending.current))
     }
     writes.current = persist.then(settle, settle)
     return persist.then(() => undefined)
@@ -151,9 +163,10 @@ export function DataProvider({ children, owner = 'local' }: { children: ReactNod
         done_at: null,
         tag_id: r.tag_id,
         routine_id: r.id,
+        routine_date: today,
         created_at: new Date().toISOString(),
       }
-      commitOp({ kind: 'insert', table: 'tasks', row })
+      commitOp({ kind: 'routineOccurrence', row })
     }
   }, [commitOp])
 
@@ -209,18 +222,14 @@ export function DataProvider({ children, owner = 'local' }: { children: ReactNod
       },
 
       toggleTask(task) {
-        commitOp({
-          kind: 'update',
-          table: 'tasks',
-          id: task.id,
-          patch: task.done ? { done: false, done_at: null } : { done: true, done_at: nowIso() },
-        })
+        commitOp({ kind: 'completion', id: task.id, done: !task.done, at: nowIso(), date: todayKey() })
       },
 
       removeTask(task) {
         const atts = attachmentsFor(snapRef.current.attachments, 'task', task.id)
-        commitOp({ kind: 'removeItem', table: 'tasks', id: task.id, attachmentIds: atts.map((a) => a.id) })
-        for (const a of atts) adapter.deleteFile(a).catch(() => {})
+        void execute({ kind: 'removeItem', table: 'tasks', id: task.id, attachmentIds: atts.map((a) => a.id) })
+          .then(() => Promise.all(atts.map((a) => adapter.deleteFile(a))))
+          .catch((error) => toast(`Couldn't remove task or files — ${errMsg(error)}`))
       },
 
       addIdea({ content, tag_id = null }) {
@@ -248,8 +257,9 @@ export function DataProvider({ children, owner = 'local' }: { children: ReactNod
 
       removeIdea(idea) {
         const atts = attachmentsFor(snapRef.current.attachments, 'idea', idea.id)
-        commitOp({ kind: 'removeItem', table: 'ideas', id: idea.id, attachmentIds: atts.map((a) => a.id) })
-        for (const a of atts) adapter.deleteFile(a).catch(() => {})
+        void execute({ kind: 'removeItem', table: 'ideas', id: idea.id, attachmentIds: atts.map((a) => a.id) })
+          .then(() => Promise.all(atts.map((a) => adapter.deleteFile(a))))
+          .catch((error) => toast(`Couldn't remove idea or files — ${errMsg(error)}`))
       },
 
       convertIdea(idea, scheduledDate) {
@@ -261,20 +271,12 @@ export function DataProvider({ children, owner = 'local' }: { children: ReactNod
         if (!clean) return
         const routine: Routine = { id: uid(), title: clean, tag_id: tagId, active: true, created_at: nowIso() }
         commitOp({ kind: 'insert', table: 'routines', row: routine })
-        // materialize today's instance immediately
+        const today = todayKey()
         commitOp({
-          kind: 'insert',
-          table: 'tasks',
+          kind: 'routineOccurrence',
           row: {
-            id: uid(),
-            title: clean,
-            notes: null,
-            scheduled_date: todayKey(),
-            done: false,
-            done_at: null,
-            tag_id: tagId,
-            routine_id: routine.id,
-            created_at: nowIso(),
+            id: uid(), title: clean, notes: null, scheduled_date: today, done: false,
+            done_at: null, tag_id: tagId, routine_id: routine.id, routine_date: today, created_at: nowIso(),
           },
         })
       },

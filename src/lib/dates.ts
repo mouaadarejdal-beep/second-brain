@@ -63,3 +63,36 @@ export function humanDate(key: string): string {
 export function isEvening(d: Date): boolean {
   return d.getHours() >= 20
 }
+
+export function validDay(value: string | null | undefined): value is string {
+  return !!value && /^[1-9]\d{3}-\d{2}-\d{2}$/.test(value) && dateKey(parseKey(value)) === value
+}
+
+export function weekStart(day: string): string {
+  return addDays(day, -((parseKey(day).getDay() + 6) % 7))
+}
+
+export function deviceZone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone
+}
+
+export function dayInZone(instant: string | Date, zone: string): string {
+  const parts = new Intl.DateTimeFormat('en', {
+    timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(new Date(instant))
+  const get = (type: string) => parts.find((part) => part.type === type)?.value
+  return `${get('year')}-${get('month')}-${get('day')}`
+}
+
+export function localInput(instant: string): string {
+  const value = new Date(instant)
+  return `${dateKey(value)}T${pad(value.getHours())}:${pad(value.getMinutes())}`
+}
+
+export function localInstant(input: string): string {
+  const value = new Date(input)
+  if (!Number.isFinite(value.valueOf()) || localInput(value.toISOString()) !== input) {
+    throw new Error('Choose a valid local date and time.')
+  }
+  return value.toISOString()
+}

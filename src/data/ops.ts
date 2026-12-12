@@ -2,13 +2,17 @@
 // snapshot (optimistic UI) and each adapter translates them to its own
 // persistence. Both sides consume the same op, so they cannot drift.
 
-import type { Attachment, DailyLog, Idea, Project, ProjectStep, Routine, Snapshot, Tag, Task } from './types'
+import type { Attachment, CalendarEvent, DailyLog, Idea, Project, ProjectStep, Routine, Snapshot, Tag, Task } from './types'
 
-export type TableName = 'tags' | 'tasks' | 'ideas' | 'routines' | 'projects' | 'steps' | 'logs' | 'attachments'
-export type AnyRow = Tag | Task | Idea | Routine | Project | ProjectStep | DailyLog | Attachment
+export type TableName = 'tags' | 'tasks' | 'ideas' | 'routines' | 'projects' | 'steps' | 'logs' | 'attachments' | 'events'
+export type AnyRow = CalendarEvent | Tag | Task | Idea | Routine | Project | ProjectStep | DailyLog | Attachment
 
 export type Op =
   | { kind: 'insert'; table: TableName; row: AnyRow }
+  | { kind: 'insertOnce'; table: TableName; row: AnyRow }
+  | { kind: 'routineOccurrence'; row: Task }
+  | { kind: 'completion'; id: string; done: boolean; at: string; date: string; expectedAt?: string | null }
+  | { kind: 'schedule'; id: string; patch: Partial<Task>; event: CalendarEvent | null }
   | { kind: 'update'; table: TableName; id: string; patch: Record<string, unknown> }
   | { kind: 'remove'; table: TableName; id: string }
   /** Create the task copy and stamp the idea's converted_task_id (idea stays). */
@@ -32,6 +36,32 @@ export function applyOp(s: Snapshot, op: Op): Snapshot {
   switch (op.kind) {
     case 'insert':
       return withList(s, op.table, [...listOf(s, op.table), op.row])
+    case 'insertOnce':
+      return listOf(s, op.table).some((row) => row.id === op.row.id)
+        ? s : withList(s, op.table, [...listOf(s, op.table), op.row])
+    case 'routineOccurrence':
+      return s.tasks.some((task) => task.routine_id === op.row.routine_id &&
+        (task.routine_date ?? task.scheduled_date) === op.row.routine_date)
+        ? s : { ...s, tasks: [...s.tasks, op.row] }
+    case 'completion':
+      return {
+        ...s,
+        tasks: s.tasks.map((task) => {
+          if (task.id !== op.id) return task
+          if (op.expectedAt !== undefined && task.done_at !== op.expectedAt) throw new Error('This completion changed. Refresh before undoing it.')
+          if (task.done === op.done) return task
+          return { ...task, done: op.done, done_at: op.done ? op.at : null, completion_date: op.done ? op.date : null }
+        }),
+      }
+    case 'schedule': {
+      const events = s.events.filter((event) => event.task_id !== op.id)
+      return {
+        ...s, tasks: s.tasks.map((task) => task.id === op.id ? {
+          ...task, routine_date: task.routine_date ?? (task.routine_id ? task.scheduled_date : null), ...op.patch,
+        } : task),
+        events: op.event ? [...events, op.event] : events,
+      }
+    }
     case 'update':
       return withList(
         s,
@@ -64,6 +94,13 @@ export function applyOp(s: Snapshot, op: Op): Snapshot {
         ...s,
         [op.table]: (s[op.table] as AnyRow[]).filter((r) => r.id !== op.id),
         attachments: s.attachments.filter((a) => !op.attachmentIds.includes(a.id)),
+        events: op.table === 'tasks' ? s.events.filter((event) => event.task_id !== op.id) : s.events,
+        ideas: op.table === 'tasks'
+          ? s.ideas.map((idea) => idea.converted_task_id === op.id ? { ...idea, converted_task_id: null } : idea)
+          : s.ideas.filter((idea) => idea.id !== op.id),
+        projects: op.table === 'ideas'
+          ? s.projects.map((project) => project.idea_id === op.id ? { ...project, idea_id: null } : project)
+          : s.projects,
       } as Snapshot
     case 'removeProject':
       return {

@@ -2,11 +2,15 @@ import { HashRouter, Route, Routes } from 'react-router-dom'
 import { ToastProvider } from '../components/ui'
 import { useData } from '../data/data-context'
 import { DataProvider } from '../data/provider'
+import { CaptureProvider } from '../features/capture/CaptureFAB'
 import { SignIn } from '../features/auth/SignIn'
 import { useSession } from '../features/auth/session'
 import { Home } from '../features/home/Home'
 import { Ideas } from '../features/ideas/Ideas'
 import { Plan } from '../features/plan/Plan'
+import { Today } from '../features/today/Today'
+import { Todo } from '../features/tasks/Todo'
+import { Program } from '../features/program/Program'
 import { Stats } from '../features/stats/Stats'
 import { cloudEnabled } from '../lib/supabase'
 import { ThemeProvider } from '../theme/ThemeProvider'
@@ -37,17 +41,19 @@ function Loaded() {
   }
   return (
     <HashRouter>
-      <Shell>
+      <CaptureProvider><Shell>
         {loadError && <p className="sync-warning" role="alert">Refresh failed. Showing your last loaded data. <button type="button" className="btn small" onClick={reload}>Retry</button></p>}
         <Routes>
-          <Route path="/" element={<Home />} />
+          <Route path="/" element={<Today />} />
+          <Route path="/todo" element={<Todo />} />
+          <Route path="/program" element={<Program />} />
           <Route path="/home" element={<Home />} />
           <Route path="/ideas" element={<Ideas />} />
           <Route path="/plan" element={<Plan />} />
           <Route path="/stats" element={<Stats />} />
-          <Route path="*" element={<Home />} />
+          <Route path="*" element={<Today />} />
         </Routes>
-      </Shell>
+      </Shell></CaptureProvider>
     </HashRouter>
   )
 }

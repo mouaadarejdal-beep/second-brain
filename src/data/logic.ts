@@ -138,7 +138,7 @@ export function splitTodayTasks(tasks: Task[]): { routineTasks: Task[]; focusTas
 /** Active routines that have no materialized task for the given day yet. */
 export function routinesDue(routines: Routine[], tasks: Task[], today: string): Routine[] {
   return routines.filter(
-    (r) => r.active && !tasks.some((t) => t.routine_id === r.id && t.scheduled_date === today),
+    (r) => r.active && !tasks.some((t) => t.routine_id === r.id && (t.routine_date ?? t.scheduled_date) === today),
   )
 }
 

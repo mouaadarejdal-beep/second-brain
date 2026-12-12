@@ -6,7 +6,7 @@ import App from '../app/App'
 
 beforeEach(() => {
   localStorage.clear()
-  window.location.hash = ''
+  window.location.hash = '#/home'
 })
 
 describe('Second Brain (local mode)', () => {
@@ -31,7 +31,8 @@ describe('Second Brain (local mode)', () => {
 
   it('captures an idea via the FAB and shows it in Ideas', async () => {
     render(<App />)
-    fireEvent.click(await screen.findByRole('button', { name: /capture an idea/i }))
+    fireEvent.click(await screen.findByRole('button', { name: /quick capture/i }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Idea' }))
     const box = await screen.findByPlaceholderText(/what’s on your mind\?/i)
     fireEvent.change(box, { target: { value: 'Amber flame everywhere' } })
     fireEvent.click(screen.getByRole('button', { name: /save idea/i }))
@@ -42,7 +43,8 @@ describe('Second Brain (local mode)', () => {
 
   it('converts an idea to a task — the idea stays in the inbox', async () => {
     render(<App />)
-    fireEvent.click(await screen.findByRole('button', { name: /capture an idea/i }))
+    fireEvent.click(await screen.findByRole('button', { name: /quick capture/i }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Idea' }))
     const box = await screen.findByPlaceholderText(/what’s on your mind\?/i)
     fireEvent.change(box, { target: { value: 'Plan the launch' } })
     fireEvent.click(screen.getByRole('button', { name: /save idea/i }))

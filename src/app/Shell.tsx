@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { IconArchive, IconBulb, IconChart, IconCompass, IconGear, IconHome } from '../components/Icons'
+import { IconArchive, IconBulb, IconCalendar, IconChart, IconCheck, IconCompass, IconGear, IconHome } from '../components/Icons'
 import { Sheet } from '../components/ui'
 import { useData } from '../data/data-context'
 import { CaptureFAB } from '../features/capture/CaptureFAB'
@@ -9,6 +9,8 @@ import { SettingsSheet } from '../features/settings/SettingsSheet'
 
 const PRIMARY = [
   { to: '/', label: 'Today', icon: IconHome },
+  { to: '/todo', label: 'To-do', icon: IconCheck },
+  { to: '/program', label: 'Program', icon: IconCalendar },
 ]
 
 const LEGACY = [

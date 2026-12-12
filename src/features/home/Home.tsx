@@ -124,7 +124,7 @@ function TaskRow({ task }: { task: Task }) {
   )
 }
 
-function ReflectionCard({ today }: { today: string }) {
+export function ReflectionCard({ today }: { today: string }) {
   const { snap, saveMood } = useData()
   const toast = useToast()
   const log = logFor(snap.logs, today)

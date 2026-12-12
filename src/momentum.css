@@ -225,3 +225,112 @@
   .momentum-content { padding: 32px 32px 60px; }
   .momentum-title { font-size: 4.75rem; }
 }
+
+.momentum-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.momentum-task-list { list-style: none; margin: 0; padding: 0; }
+.momentum-task {
+  display: flex;
+  align-items: center;
+  min-height: 58px;
+  border-block-start: 1px solid var(--line);
+  gap: 9px;
+}
+.momentum-task > button { border: 0; background: none; color: inherit; }
+.momentum-check { display: grid; place-items: center; min-width: 44px; height: 44px; }
+.momentum-check span {
+  display: grid; place-items: center; width: 19px; height: 19px;
+  border: 1px solid var(--muted); border-radius: 5px;
+}
+.is-complete .momentum-check span { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.momentum-task-title {
+  display: grid; align-content: center;
+  min-height: 44px; flex: 1; min-width: 0;
+  gap: 3px; text-align: left; overflow-wrap: anywhere;
+}
+.momentum-task-title small { color: var(--muted); }
+.momentum-time {
+  color: var(--accent); background: var(--tint);
+  padding: 7px 8px; border-radius: 5px 12px 5px 5px;
+  font-family: var(--font-digits); font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.toast button { margin-inline-start: 8px; }
+
+.momentum-page { display: grid; gap: 16px; }
+.momentum-page-header { padding-bottom: 2px; }
+.momentum-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.momentum-filter { width: min(100%, 380px); }
+.momentum-today { display: grid; gap: 16px; }
+.momentum-today-main, .momentum-today-side { display: contents; }
+.momentum-priority {
+  position: relative; isolation: isolate; overflow: hidden;
+  padding: 14px 16px 10px; border-radius: 6px 58px 6px 6px;
+  background: #2635bc; color: #fffcf4;
+}
+.momentum-priority .momentum-kicker { color: inherit; }
+.momentum-priority h2 {
+  max-width: 78%; margin: 18px 0 4px; font-family: var(--font-display);
+  text-transform: uppercase; font-size: clamp(2.35rem, 11vw, 3.4375rem);
+  line-height: 1; letter-spacing: -.025em; overflow-wrap: anywhere;
+}
+.momentum-priority .momentum-mark {
+  position: absolute; right: 14px; top: 38px; z-index: -1;
+  width: 90px; height: 90px; background: var(--lime);
+}
+.priority-context { color: #e0e5ff; margin: 4px 0 0; }
+.momentum-priority .momentum-actions { margin-top: 22px; }
+.momentum-priority .priority-done { background: #fffcf4; color: #2635bc; }
+.momentum-priority :focus-visible { outline-color: var(--lime); }
+.today-agenda { order: 1; padding-inline: 0; border-color: transparent; background: transparent; }
+.today-agenda .momentum-heading, .today-complete .momentum-heading { margin-bottom: 10px; }
+.today-summary { order: 2; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 8px; }
+.today-summary > div { min-width: 0; display: grid; gap: 4px; }
+.today-summary span { font-size: .68rem; letter-spacing: .09em; text-transform: uppercase; font-weight: 700; color: var(--muted); }
+.today-summary strong, .today-summary a { font-family: var(--font-digits); font-weight: 700; font-size: 1.05rem; overflow-wrap: anywhere; }
+.today-complete { order: 3; }
+.momentum-reflection { order: 4; }
+.momentum-split { display: grid; gap: 20px; min-width: 0; }
+.momentum-program-controls { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; }
+.program-calendar { border-radius: 6px 26px 6px 6px; min-width: 0; padding: 8px; }
+.program-detail { display: grid; align-content: start; gap: 16px; }
+.program-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.program-week-column { min-width: 0; }
+.program-week-column > button, .program-day {
+  width: 100%; min-height: 44px; border: 0; border-radius: 5px;
+  background: var(--tint); color: var(--text);
+  font-size: .75rem; font-weight: 700; padding-inline: 2px;
+}
+.program-week-column > button[aria-pressed='true'], .program-day[aria-pressed='true'] {
+  background: var(--accent); color: var(--accent-ink);
+}
+.program-week-slots { display: none; }
+.program-day { display: grid; align-content: center; gap: 2px; }
+.program-year { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.program-year button { min-height: 44px; }
+
+@media (min-width: 768px) {
+  .momentum-split { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+  .momentum-today { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
+  .momentum-today-main, .momentum-today-side { display: grid; align-content: start; gap: 22px; min-width: 0; }
+  .momentum-priority { min-height: 250px; padding: 22px; }
+  .momentum-priority h2 { font-size: clamp(2.625rem, 5.1vw, 4.5rem); }
+  .momentum-priority .momentum-mark { top: 35px; width: 130px; height: 130px; }
+  .today-agenda { padding: 18px; border-color: var(--line); background: var(--card); min-height: 280px; }
+  .today-summary { padding: 13px; }
+  .today-summary > div + div { border-inline-start: 1px solid var(--line); padding-inline-start: 8px; }
+  .today-summary strong, .today-summary a { font-size: 1.3rem; }
+  .program-week-slots { display: grid; align-content: start; gap: 8px; min-height: 300px; margin-top: 12px; border-inline-start: 1px solid var(--line); padding: 3px; }
+  .program-block { display: grid; gap: 3px; min-height: 44px; border: 0; border-radius: 5px; color: #1d2329; background: var(--lime); text-align: left; font-size: .75rem; padding: 4px; overflow-wrap: anywhere; }
+  .program-block time { font-family: var(--font-mono); }
+  .program-year { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1152px) {
+  .momentum-page-header { border-bottom: 1px solid var(--line); padding: 0 170px 15px 0; }
+  .momentum-priority { min-height: 270px; }
+  .momentum-priority .momentum-actions { margin-top: 40px; }
+}
+@media (max-width: 359px) {
+  .momentum-fields { grid-template-columns: minmax(0, 1fr); }
+  .momentum-top, .momentum-content { padding-inline: 12px; }
+  .momentum-priority h2 { max-width: 90%; }
+  .momentum-priority .momentum-mark { opacity: .3; }
+}

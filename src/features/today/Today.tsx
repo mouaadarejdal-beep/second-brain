@@ -1,0 +1,71 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { IconArrowRight, IconCheck, IconPlus } from '../../components/Icons'
+import { agendaFor, completedOn, eventTime } from '../../data/calendar'
+import { useData } from '../../data/data-context'
+import { dateKey, dayInZone, deviceZone } from '../../lib/dates'
+import { useNow } from '../../lib/useNow'
+import { useCapture } from '../capture/capture-context'
+import { ReflectionCard } from '../home/Home'
+import { TaskRow } from '../tasks/TaskRow'
+import { useTaskCompletion } from '../tasks/useTaskCompletion'
+
+const PHASES = ['Morning', 'Day', 'Evening'] as const
+
+export function Today() {
+  const { snap } = useData()
+  const now = useNow(30_000)
+  const day = dateKey(now)
+  const capture = useCapture()
+  const mark = useTaskCompletion()
+  const [selected, setSelected] = useState<(typeof PHASES)[number] | null>(null)
+  const phase = selected ?? (now.getHours() < 12 ? 'Morning' : now.getHours() >= 20 ? 'Evening' : 'Day')
+  const agenda = agendaFor(snap, day)
+  const pending = agenda.tasks.filter(({ task }) => !task.done)
+  const priority = pending[0]
+  const completed = snap.tasks.filter((task) => completedOn(task, day, (instant) => dayInZone(instant, deviceZone())))
+  const title = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
+  return <div className="momentum-page">
+    <header className="momentum-page-header"><p className="momentum-kicker">{title}</p><h1 className="momentum-title">Today</h1></header>
+    <div className="momentum-segment today-phase" aria-label="Time of day">
+      {PHASES.map((value) => <button type="button" key={value} aria-pressed={value === phase} onClick={() => setSelected(value)}>{value}</button>)}
+    </div>
+    <div className="momentum-today">
+      <div className="momentum-today-main">
+        <section className="momentum-priority">
+          <p className="momentum-kicker">Current priority</p>
+          <h2>{priority?.task.title ?? 'Plan your day'}</h2>
+          {priority?.event && <p className="priority-context">Scheduled for {eventTime(priority.event)}</p>}
+          <span className="momentum-mark" aria-hidden="true" />
+          <div className="momentum-actions">
+            {priority ? <>
+              <Link className="momentum-action lime" to="/todo"><IconArrowRight size={18} /> Today’s tasks</Link>
+              <button className="momentum-action priority-done" type="button" onClick={() => { void mark(priority.task, true) }}><IconCheck size={18} /> Mark done</button>
+            </> : <button type="button" className="momentum-action lime" onClick={() => capture('task', day)}><IconPlus size={18} /> Add task</button>}
+          </div>
+        </section>
+        <section className="momentum-card today-summary" aria-label="Daily review">
+          <div><span>Tasks</span><strong>{agenda.tasks.filter(({ task }) => task.done).length} of {agenda.tasks.length}</strong></div>
+          <div><span>Program</span><Link to={`/program?date=${day}`}>Today’s plan</Link></div>
+          <div><span>Review</span><Link to="/stats">This week</Link></div>
+        </section>
+        <section className="today-complete">
+          <h2 className="momentum-heading">Completed</h2>
+          {completed.length ? <ul className="momentum-task-list">{completed.map((task) => <TaskRow key={task.id} task={task} />)}</ul>
+            : <p className="muted">No tasks completed today.</p>}
+        </section>
+      </div>
+      <div className="momentum-today-side">
+        <section className="momentum-card today-agenda">
+          <h2 className="momentum-heading">{phase === 'Day' ? 'Up next' : `Your ${phase.toLowerCase()}`}</h2>
+          {pending.length || agenda.independent.length ? <ul className="momentum-task-list">
+            {pending.filter(({ task }) => task.id !== priority?.task.id).map(({ task, event }) => <TaskRow key={task.id} task={task} event={event} />)}
+            {agenda.independent.map((event) => <li className="momentum-task" key={event.id}><time className="momentum-time">{eventTime(event)}</time><strong>{event.title}</strong></li>)}
+            {pending.length === 1 && !agenda.independent.length && <li className="momentum-task">Your priority is the only task left today.</li>}
+          </ul> : <p className="muted">Your agenda is clear.</p>}
+        </section>
+        {phase === 'Evening' && <ReflectionCard today={day} />}
+      </div>
+    </div>
+  </div>
+}

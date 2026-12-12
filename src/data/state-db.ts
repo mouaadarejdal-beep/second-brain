@@ -1,4 +1,4 @@
-import type { Snapshot } from './types'
+import { emptySnapshot, type Snapshot } from './types'
 
 type StoredState = { version: 1; revision: number; snapshot: Snapshot }
 const storeName = 'workspace'
@@ -38,7 +38,7 @@ export async function transactState(initial: () => Snapshot, update?: (current: 
       try {
         const stored = request.result as StoredState | undefined
         if (stored && (stored.version !== 1 || !stored.snapshot)) throw new Error('This workspace format could not be opened.')
-        const current = stored?.snapshot ?? initial()
+        const current = stored ? { ...emptySnapshot(), ...stored.snapshot } : initial()
         snapshot = update ? update(current) : current
         if (!stored || update) store.put({ version: 1, revision: (stored?.revision ?? 0) + 1, snapshot }, 'current')
       } catch (error) {

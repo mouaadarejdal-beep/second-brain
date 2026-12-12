@@ -1,8 +1,5 @@
 import { createContext, useContext } from 'react'
 
-/** Fire a transient toast message. */
-export const ToastContext = createContext<(msg: string) => void>(() => {})
-
-export function useToast(): (msg: string) => void {
-  return useContext(ToastContext)
-}
+export type ToastAction = { label: string; run: () => void }
+export const ToastContext = createContext<(message: string, action?: ToastAction) => void>(() => {})
+export const useToast = () => useContext(ToastContext)

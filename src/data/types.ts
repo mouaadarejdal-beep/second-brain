@@ -26,6 +26,9 @@ export interface Task {
   done_at: string | null
   tag_id: string | null
   routine_id: string | null // set when materialized from a morning routine
+  routine_date?: string | null
+  due_date?: string | null
+  completion_date?: string | null
   created_at: string
 }
 
@@ -90,9 +93,21 @@ export interface Attachment {
   created_at: string
 }
 
+export interface CalendarEvent {
+  id: string
+  title: string | null
+  start_at: string
+  end_at: string
+  event_zone: string
+  event_date: string
+  task_id: string | null
+  created_at: string
+}
+
 export interface Snapshot {
   tags: Tag[]
   tasks: Task[]
+  events: CalendarEvent[]
   ideas: Idea[]
   routines: Routine[]
   projects: Project[]
@@ -104,6 +119,7 @@ export interface Snapshot {
 export const emptySnapshot = (): Snapshot => ({
   tags: [],
   tasks: [],
+  events: [],
   ideas: [],
   routines: [],
   projects: [],

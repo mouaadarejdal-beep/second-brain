@@ -16,6 +16,7 @@ const TABLE: Record<TableName, string> = {
   steps: 'project_steps',
   logs: 'daily_logs',
   attachments: 'attachments',
+  events: 'calendar_events',
 }
 
 const BUCKET = 'files'
@@ -23,12 +24,13 @@ const BUCKET = 'files'
 // user_id is never sent: the DB defaults it to auth.uid().
 const COLS: Record<TableName, string[]> = {
   tags: ['id', 'name', 'color', 'created_at'],
-  tasks: ['id', 'title', 'notes', 'scheduled_date', 'done', 'done_at', 'tag_id', 'routine_id', 'created_at'],
+  tasks: ['id', 'title', 'notes', 'scheduled_date', 'done', 'done_at', 'tag_id', 'routine_id', 'routine_date', 'due_date', 'completion_date', 'created_at'],
   ideas: ['id', 'content', 'captured_date', 'scheduled_date', 'tag_id', 'converted_task_id', 'archived_at', 'created_at'],
   routines: ['id', 'title', 'tag_id', 'active', 'created_at'],
   projects: ['id', 'name', 'description', 'tag_id', 'target_date', 'status', 'idea_id', 'archived_at', 'created_at'],
   steps: ['id', 'project_id', 'title', 'done', 'position', 'created_at'],
   logs: ['id', 'date', 'mood', 'reflected_at', 'note', 'created_at'],
+  events: ['id', 'title', 'start_at', 'end_at', 'event_zone', 'event_date', 'task_id', 'created_at'],
   attachments: ['id', 'parent_id', 'parent_type', 'file_url', 'file_name', 'file_type', 'size', 'created_at'],
 }
 
@@ -51,7 +53,7 @@ export function remoteAdapter(client: SupabaseClient, owner: string): Adapter {
     mode: 'cloud',
 
     async load() {
-      const names: TableName[] = ['tags', 'tasks', 'ideas', 'routines', 'projects', 'steps', 'logs', 'attachments']
+      const names = Object.keys(TABLE) as TableName[]
       await requireUserId()
       const results = await Promise.all(names.map(async (name) => {
         const rows: unknown[] = []
@@ -59,6 +61,7 @@ export function remoteAdapter(client: SupabaseClient, owner: string): Adapter {
         for (;;) {
           const { data, error } = await client.from(TABLE[name]).select('*').eq('user_id', owner)
             .order('id', { ascending: true }).range(rows.length, rows.length + pageSize - 1)
+          if (error && name === 'events' && ['42P01', 'PGRST205'].includes(error.code)) break
           if (error) throw error
           if (!data?.length) break
           rows.push(...data)
@@ -73,6 +76,46 @@ export function remoteAdapter(client: SupabaseClient, owner: string): Adapter {
       switch (op.kind) {
         case 'insert': {
           const { error } = await client.from(TABLE[op.table]).insert({ ...pick(op.table, op.row as unknown as Record<string, unknown>), user_id: owner })
+          if (error) throw error
+          return
+        }
+        case 'insertOnce': {
+          const row = pick(op.table, op.row as unknown as Record<string, unknown>)
+          const { error } = await client.from(TABLE[op.table]).upsert({ ...row, user_id: owner }, { onConflict: 'id', ignoreDuplicates: true })
+          if (error) throw error
+          return
+        }
+        case 'routineOccurrence': {
+          const { data, error } = await client.from('tasks')
+            .upsert({ ...op.row, user_id: owner }, { onConflict: 'user_id,routine_id,routine_date', ignoreDuplicates: true }).select('id')
+          if (error?.code === 'PGRST204') {
+            const { routine_date: _routineDate, ...legacy } = op.row
+            const result = await client.from('tasks').insert({ ...legacy, user_id: owner })
+            if (result.error) throw result.error
+            return
+          }
+          if (error) throw error
+          if (!data?.length) return this.load()
+          return
+        }
+        case 'completion': {
+          const { error } = await client.rpc('set_task_completion', {
+            p_id: op.id, p_done: op.done, p_at: op.at, p_date: op.date,
+            p_expected: op.expectedAt ?? null, p_compare: op.expectedAt !== undefined,
+          })
+          if (error?.code === 'PGRST202') {
+            const patch = { done: op.done, done_at: op.done ? op.at : null }
+            const query = client.from('tasks').update(patch).eq('id', op.id).eq('user_id', owner)
+            const result = await (op.expectedAt === undefined ? query :
+              op.expectedAt === null ? query.is('done_at', null) : query.eq('done_at', op.expectedAt))
+            if (result.error) throw result.error
+            return
+          }
+          if (error) throw error
+          return
+        }
+        case 'schedule': {
+          const { error } = await client.rpc('schedule_task', { p_id: op.id, p_patch: op.patch, p_event: op.event })
           if (error) throw error
           return
         }
