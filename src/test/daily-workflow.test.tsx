@@ -1,10 +1,11 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, expect, it } from 'vitest'
 import App from '../app/App'
+import { eventsForDay } from '../data/calendar'
 import { applyOp } from '../data/ops'
 import { routinesDue } from '../data/logic'
 import { emptySnapshot } from '../data/types'
-import { addDays, todayKey } from '../lib/dates'
+import { addDays, parseKey, todayKey } from '../lib/dates'
 
 beforeEach(() => {
   localStorage.clear()
@@ -77,4 +78,30 @@ it('captures a dated note and opens it from the Program day', async () => {
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   fireEvent.click(await screen.findByRole('link', { name: 'Reading notes' }))
   expect(await screen.findByText('A searchable paragraph.')).toBeTruthy()
+})
+
+it('clips a calendar block at the day boundary regardless of the backend timestamp format', () => {
+  const day = '2026-12-10'
+  const start = parseKey(addDays(day, 1)).toISOString()
+  const end = new Date(Date.parse(start) + 3_600_000).toISOString()
+  const event = { id: 'boundary', title: 'New day', start_at: start.replace('.000Z', '+00:00'),
+    end_at: end, event_zone: 'UTC', event_date: addDays(day, 1), task_id: null, created_at: start }
+  expect(eventsForDay([event], day)).toHaveLength(0)
+  expect(eventsForDay([event], addDays(day, 1))).toHaveLength(1)
+})
+
+it('edits a standalone timed block from the selected day', { timeout: 12000 }, async () => {
+  const date = todayKey()
+  window.location.hash = `#/program?date=${date}&view=month`
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Time block' }))
+  fireEvent.change(await screen.findByLabelText('Title'), { target: { value: 'Practice' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save block' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  const selectedDay = screen.getByRole('region', { name: 'Selected day' })
+  fireEvent.click(await within(selectedDay).findByRole('button', { name: /Practice/ }))
+  expect((await screen.findByLabelText('Scheduled date') as HTMLInputElement).value).toBe(date)
+  fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Guitar practice' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save block' }))
+  expect(await within(selectedDay).findByRole('button', { name: /Guitar practice/ })).toBeTruthy()
 })

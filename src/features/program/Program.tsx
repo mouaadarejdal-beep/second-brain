@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { CalendarEvent } from '../../data/types'
 import { Link, useSearchParams } from 'react-router-dom'
 import { IconChevronLeft, IconChevronRight, IconPlus } from '../../components/Icons'
 import { MonthGrid } from '../../components/MonthGrid'
@@ -7,36 +8,96 @@ import { agendaFor, calendarEvent, completedOn, eventTime } from '../../data/cal
 import { durationLabel, sleepMinutes } from '../../data/sleep'
 import { noteTitle } from '../../data/notes'
 import { useData } from '../../data/data-context'
-import { addDays, dateKey, dayInZone, deviceZone, humanDate, monthLabel, monthOf, parseKey, todayKey, validDay, weekStart } from '../../lib/dates'
+import { addDays, dateKey, dayInZone, deviceZone, humanDate, localInput, monthLabel, monthOf, parseKey, todayKey, validDay, weekStart } from '../../lib/dates'
 import { useCapture } from '../capture/capture-context'
 import { TaskRow } from '../tasks/TaskRow'
 
 const VIEWS = ['Week', 'Month', 'Year'] as const
 type View = (typeof VIEWS)[number]
 
-function AddEvent({ day, close }: { day: string; close: () => void }) {
-  const [title, setTitle] = useState('')
-  const [start, setStart] = useState('09:00')
-  const [end, setEnd] = useState('10:00')
-  const [kind, setKind] = useState<'' | 'sports' | 'study'>('')
+function minuteOnDay(instant: string, day: string): number {
+  const date = new Date(instant)
+  const key = dateKey(date)
+  if (key < day) return 0
+  if (key > day) return 1440
+  return date.getHours() * 60 + date.getMinutes()
+}
+
+function WeekCalendar({ week, day, select }: {
+  week: string[]; day: string; select: (date: string) => void
+}) {
+  const { snap } = useData()
+  const columns = week.map((date) => {
+    const data = agendaFor(snap, date)
+    const makeEntry = (event: CalendarEvent, title: string) => ({
+      id: event.id, title, time: dateKey(new Date(event.start_at)) < date ? '00:00' : eventTime(event),
+      start: minuteOnDay(event.start_at, date),
+      end: minuteOnDay(event.end_at, date),
+    })
+    return { date, entries: [
+      ...data.tasks.flatMap(({ task, event }) => event ? [makeEntry(event, task.title)] : []),
+      ...data.independent.map((event) => makeEntry(event, event.title ?? 'Time block')),
+    ].sort((a, b) => a.start - b.start) }
+  })
+  const entries = columns.flatMap((column) => column.entries)
+  const first = Math.floor(Math.min(8 * 60, ...entries.map((entry) => entry.start)) / 60) * 60
+  const last = Math.ceil(Math.max(20 * 60, ...entries.map((entry) => entry.end)) / 60) * 60
+  const pixels = (minutes: number) => Math.round(minutes * .5)
+  const height = pixels(last - first)
+  return <div className="program-week">
+    <div className="program-hour-rail" aria-hidden="true">
+      <div style={{ height }}>
+        {Array.from({ length: (last - first) / 60 }, (_, index) => (
+          <span key={index} style={{ top: pixels(index * 60) }}>{String(first / 60 + index).padStart(2, '0')}:00</span>
+        ))}
+      </div>
+    </div>
+    {columns.map(({ date, entries: planned }) => <div key={date} className="program-week-column">
+      <button type="button" aria-label={humanDate(date)} aria-pressed={day === date} onClick={() => select(date)}>
+        <span>{parseKey(date).toLocaleDateString(undefined, { weekday: 'short' })}</span> {parseKey(date).getDate()}
+      </button>
+      <div className="program-week-slots" style={{ height }}>
+        {planned.map((entry, index) => {
+          const collision = planned.slice(0, index).filter((item) => item.end > entry.start).length
+          return <button key={entry.id} type="button" className="program-block"
+            title={entry.title} style={{ top: pixels(entry.start - first),
+              minHeight: Math.max(27, pixels(entry.end - entry.start)), insetInlineStart: 2 + Math.min(20, collision * 9) }}
+            onClick={() => select(date)}>
+            <time>{entry.time}</time><span>{entry.title}</span>
+          </button>
+        })}
+      </div>
+    </div>)}
+  </div>
+}
+
+function EventEditor({ day, event, close }: { day: string; event?: CalendarEvent; close: () => void }) {
+  const [title, setTitle] = useState(event?.title ?? '')
+  const [date, setDate] = useState(event?.event_date ?? day)
+  const [start, setStart] = useState(event ? localInput(event.start_at).slice(11) : '09:00')
+  const [end, setEnd] = useState(event ? localInput(event.end_at).slice(11) : '10:00')
+  const [kind, setKind] = useState<'' | 'sports' | 'study'>(event?.activity_kind ?? '')
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
   const { execute } = useData()
-  return <Sheet open title="Add time block" onClose={() => { if (!pending) close() }}>
-    <form className="momentum-form" onSubmit={async (event) => {
-      event.preventDefault()
+  return <Sheet open title={event ? 'Edit time block' : 'Add time block'} onClose={() => { if (!pending) close() }}>
+    <form className="momentum-form" onSubmit={async (submit) => {
+      submit.preventDefault()
       if (pending || !title.trim()) return
       setPending(true)
       setError('')
       try {
-        const row = calendarEvent({ title: title.trim(), day, start, end, taskId: null })
-        await execute({ kind: 'insertOnce', table: 'events', row: kind ? { ...row, activity_kind: kind } : row })
+        const block = calendarEvent({ title: title.trim(), day: date, start, end, taskId: null, existing: event })
+        const row = kind || event?.activity_kind ? { ...block, activity_kind: kind || null } : block
+        await execute(event ? { kind: 'update', table: 'events', id: event.id, patch: row }
+          : { kind: 'insertOnce', table: 'events', row })
         close()
       } catch (failure) {
         setError(failure && typeof failure === 'object' && 'message' in failure ? String(failure.message) : 'Couldn’t save the time block.')
       } finally { setPending(false) }
     }}>
       <label>Title<input required value={title} onChange={(event) => setTitle(event.target.value)} /></label>
+      <label>Scheduled date<input required type="date" value={date} onChange={(event) => setDate(event.target.value)} /></label>
       <label>Starts at<input required type="time" value={start} onChange={(event) => setStart(event.target.value)} /></label>
       <label>Ends at<input required type="time" value={end} onChange={(event) => setEnd(event.target.value)} /></label>
       <label>Activity<select value={kind} onChange={(event) => setKind(event.target.value as typeof kind)}>
@@ -58,7 +119,7 @@ export function Program() {
   const start = weekStart(day)
   const week = Array.from({ length: 7 }, (_, index) => addDays(start, index))
   const capture = useCapture()
-  const [adding, setAdding] = useState(false)
+  const [editing, setEditing] = useState<CalendarEvent | 'new' | null>(null)
 
   function select(date: string, view: View = mode) {
     setQuery({ date, view: view.toLowerCase() })
@@ -97,25 +158,7 @@ export function Program() {
     </div>
     <div className="momentum-split program-layout">
       <section className="momentum-card program-calendar" aria-label={`${mode} calendar`}>
-        {mode === 'Week' && <div className="program-week">
-          {week.map((key) => {
-            const data = agendaFor(snap, key)
-            const entries = [
-              ...data.tasks.filter(({ event }) => event).map(({ task, event }) => ({ id: task.id, title: task.title, time: eventTime(event!) })),
-              ...data.independent.map((event) => ({ id: event.id, title: event.title, time: eventTime(event) })),
-            ].sort((a, b) => a.time.localeCompare(b.time))
-            return <div key={key} className="program-week-column">
-              <button type="button" aria-label={humanDate(key)} aria-pressed={day === key} onClick={() => select(key)}>
-                <span>{parseKey(key).toLocaleDateString(undefined, { weekday: 'short' })}</span> {parseKey(key).getDate()}
-              </button>
-              <div className="program-week-slots">
-                {entries.map((entry) => <button key={entry.id} type="button" className="program-block" onClick={() => select(key)}>
-                  <time>{entry.time}</time>{entry.title}
-                </button>)}
-              </div>
-            </div>
-          })}
-        </div>}
+        {mode === 'Week' && <WeekCalendar week={week} day={day} select={select} />}
         {mode === 'Month' && <MonthGrid year={year} month={month} renderDay={(key) => {
           const total = count(key)
           return <button type="button" className="program-day" aria-label={`${humanDate(key)}, ${total} items`}
@@ -134,14 +177,16 @@ export function Program() {
         {agenda.tasks.length || agenda.independent.length ? <ul className="momentum-task-list">
           {agenda.tasks.map(({ task, event }) => <TaskRow key={task.id} task={task} event={event} />)}
           {agenda.independent.map((event) => <li className="momentum-task" key={event.id}>
-            <time className="momentum-time">{eventTime(event)}</time><strong>{event.title}</strong>
-            <small className="muted">Planned</small>
+            <time className="momentum-time">{eventTime(event)}</time>
+            <button type="button" className="momentum-task-title" onClick={() => setEditing(event)}>
+              <strong>{event.title}</strong><small>Planned</small>
+            </button>
           </li>)}
         </ul> : <p className="muted">Nothing planned for this day.</p>}
         <div className="momentum-actions">
           <button type="button" className="momentum-action" onClick={() => capture('task', day)}><IconPlus size={18} /> Add to day</button>
           <button type="button" className="momentum-action secondary" onClick={() => capture('note', day)}>Add note</button>
-          <button type="button" className="btn" onClick={() => setAdding(true)}>Time block</button>
+          <button type="button" className="btn" onClick={() => setEditing('new')}>Time block</button>
         </div>
         {outcomes.length > 0 && <section className="stack"><h3 className="momentum-heading">Completed that day</h3>
           <ul className="momentum-task-list">{outcomes.map((task) => <TaskRow key={task.id} task={task} />)}</ul>
@@ -164,6 +209,6 @@ export function Program() {
         {snap.logs.find((log) => log.date === day)?.mood && <p>Reflection recorded</p>}
       </section>
     </div>
-    {adding && <AddEvent day={day} close={() => setAdding(false)} />}
+    {editing && <EventEditor day={day} event={editing === 'new' ? undefined : editing} close={() => setEditing(null)} />}
   </div>
 }

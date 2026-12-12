@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, it } from 'vitest'
 import App from '../app/App'
 import { activityBreakdown, dailyProgress, defaultPreferences } from '../data/progress'
+import { todayKey } from '../lib/dates'
 import { emptySnapshot } from '../data/types'
 import type { FocusSession, SleepEntry, Task } from '../data/types'
 
@@ -66,4 +67,16 @@ it('previews progress controls in Settings and records a day off from Progress',
   fireEvent.click(within(settings).getByLabelText('Include study'))
   fireEvent.click(within(settings).getByRole('button', { name: 'Save progress settings' }))
   expect(await within(settings).findByText('Progress settings saved.')).toBeTruthy()
+})
+
+it('links chart dates to Program and exposes missing sleep in the values view', async () => {
+  localStorage.clear()
+  const today = todayKey()
+  window.location.hash = `#/progress?period=day&date=${today}`
+  render(<App />)
+  fireEvent.change(await screen.findByLabelText('Measure'), { target: { value: 'sleep' } })
+  const chartPoint = await screen.findByRole('link', { name: /Selected period: Missing. Prior period: Missing./ })
+  expect(chartPoint.getAttribute('href')).toContain(`/program?date=${today}`)
+  fireEvent.click(screen.getByText('Chart values'))
+  expect(screen.getByRole('columnheader', { name: 'Prior period' })).toBeTruthy()
 })

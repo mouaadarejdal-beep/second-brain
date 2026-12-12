@@ -1,4 +1,5 @@
 import { Link, useSearchParams } from 'react-router-dom'
+import { ProgressTrend } from './ProgressTrend'
 import { DailyScore } from './DailyScore'
 import { activityBreakdown, dateRangeLabel, defaultPreferences, PERIODS, periodRange } from '../../data/progress'
 import { durationLabel, sleepMinutes } from '../../data/sleep'
@@ -58,5 +59,6 @@ export function Progress() {
       </section>
       <DailyScore date={day} preferences={prefs} />
     </div>
+    <ProgressTrend snapshot={snap} dates={results.dates} priorDates={prior.dates} zone={prefs.report_zone} />
   </div>
 }

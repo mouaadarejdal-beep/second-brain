@@ -11,7 +11,9 @@ export function durationLabel(minutes: number) {
 }
 
 export function completedNight(entry: SleepEntry, bedtime: string, wake: string, zone: string): SleepEntry {
-  if (!Number.isFinite(Date.parse(bedtime)) || !Number.isFinite(Date.parse(wake)) || wake <= bedtime) {
+  const start = Date.parse(bedtime)
+  const end = Date.parse(wake)
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
     throw new Error('Wake time must come after bedtime.')
   }
   return {

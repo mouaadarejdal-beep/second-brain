@@ -21,9 +21,9 @@ export function eventTime(event: CalendarEvent) {
 }
 
 export function eventsForDay(events: CalendarEvent[], day: string) {
-  const start = parseKey(day).toISOString()
-  const end = parseKey(addDays(day, 1)).toISOString()
-  return events.filter((event) => event.start_at < end && event.end_at > start)
+  const start = parseKey(day).valueOf()
+  const end = parseKey(addDays(day, 1)).valueOf()
+  return events.filter((event) => Date.parse(event.start_at) < end && Date.parse(event.end_at) > start)
 }
 
 export function agendaFor(snapshot: Snapshot, day: string) {
