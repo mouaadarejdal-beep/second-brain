@@ -4,6 +4,7 @@ import { IconChevronLeft, IconChevronRight, IconPlus } from '../../components/Ic
 import { MonthGrid } from '../../components/MonthGrid'
 import { Sheet } from '../../components/ui'
 import { agendaFor, calendarEvent, eventTime } from '../../data/calendar'
+import { noteTitle } from '../../data/notes'
 import { useData } from '../../data/data-context'
 import { addDays, dateKey, humanDate, monthLabel, monthOf, parseKey, todayKey, validDay, weekStart } from '../../lib/dates'
 import { useCapture } from '../capture/capture-context'
@@ -67,7 +68,7 @@ export function Program() {
   const agenda = agendaFor(snap, day)
   const count = (key: string) => {
     const items = agendaFor(snap, key)
-    return items.tasks.length + items.ideas.length + items.independent.length
+    return items.tasks.length + items.ideas.length + items.independent.length + snap.notes.filter((note) => note.note_date === key).length
   }
 
   return <div className="momentum-page">
@@ -130,12 +131,18 @@ export function Program() {
         </ul> : <p className="muted">Nothing planned for this day.</p>}
         <div className="momentum-actions">
           <button type="button" className="momentum-action" onClick={() => capture('task', day)}><IconPlus size={18} /> Add to day</button>
-          <button type="button" className="momentum-action secondary" onClick={() => setAdding(true)}>Time block</button>
+          <button type="button" className="momentum-action secondary" onClick={() => capture('note', day)}>Add note</button>
+          <button type="button" className="btn" onClick={() => setAdding(true)}>Time block</button>
         </div>
         {agenda.ideas.length > 0 && <section className="stack"><h3 className="momentum-heading">Ideas</h3>
           <ul className="momentum-task-list">{agenda.ideas.map((idea) => <li className="momentum-task" key={idea.id}>
             <Link to="/ideas">{idea.content}</Link>
           </li>)}</ul>
+        </section>}
+        {snap.notes.some((note) => note.note_date === day) && <section className="stack">
+          <h3 className="momentum-heading">Day notes</h3>
+          {snap.notes.filter((note) => note.note_date === day).map((note) => <Link key={note.id}
+            to={`/notes?date=${day}&note=${note.id}`}>{noteTitle(note)}</Link>)}
         </section>}
         {snap.logs.find((log) => log.date === day)?.mood && <p>Reflection recorded</p>}
       </section>

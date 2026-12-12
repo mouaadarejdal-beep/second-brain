@@ -65,3 +65,16 @@ it('remembers a routine occurrence after rescheduling and deduplicates retries',
   expect(routinesDue(moved.routines, moved.tasks, day)).toEqual([])
   expect(applyOp(moved, { kind: 'routineOccurrence', row: { ...row, id: 'retry' } }).tasks).toHaveLength(1)
 })
+
+it('captures a dated note and opens it from the Program day', async () => {
+  const day = '2026-12-10'
+  window.location.hash = `#/program?date=${day}`
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Add note' }))
+  fireEvent.change(await screen.findByLabelText('Note title'), { target: { value: 'Reading notes' } })
+  fireEvent.change(screen.getByLabelText('Note text'), { target: { value: 'A searchable paragraph.' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save note' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  fireEvent.click(await screen.findByRole('link', { name: 'Reading notes' }))
+  expect(await screen.findByText('A searchable paragraph.')).toBeTruthy()
+})

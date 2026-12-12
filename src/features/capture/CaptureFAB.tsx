@@ -11,7 +11,7 @@ import { uid } from '../../lib/ids'
 import { CaptureContext, useCapture } from './capture-context'
 import type { CaptureType } from './capture-context'
 
-type Draft = { id: string; text: string; tag: string | null; date: string }
+type Draft = { id: string; text: string; body?: string; tag: string | null; date: string; type?: CaptureType }
 
 function loadDraft(key: string, date: string): Draft {
   try {
@@ -24,8 +24,8 @@ function loadDraft(key: string, date: string): Draft {
 function Composer({ initialType, date, close, draftKey }: {
   initialType: CaptureType; date: string; close: () => void; draftKey: string
 }) {
-  const [type, setType] = useState(initialType)
   const [draft, setDraft] = useState(() => loadDraft(draftKey, date))
+  const type = draft.type ?? initialType
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const busy = useRef(false)
@@ -47,7 +47,8 @@ function Composer({ initialType, date, close, draftKey }: {
     event.preventDefault()
     if (busy.current) return
     const text = draft.text.trim()
-    if (!text || !validDay(draft.date)) {
+    const body = draft.body?.trim() ?? ''
+    if ((!text && !(type === 'note' && body)) || !validDay(draft.date)) {
       setError('Enter a title or idea and choose a valid date.')
       return
     }
@@ -58,7 +59,11 @@ function Composer({ initialType, date, close, draftKey }: {
     const now = new Date().toISOString()
     const shared = { id: draft.id, tag_id: draft.tag, created_at: now }
     try {
-      await execute(type === 'task'
+      if (type === 'note') {
+        await execute({ kind: 'insertOnce', table: 'notes', row: {
+          ...shared, title: text, body, note_date: draft.date, updated_at: now,
+        } })
+      } else await execute(type === 'task'
         ? { kind: 'insertOnce', table: 'tasks', row: {
           ...shared, title: text, notes: null, scheduled_date: draft.date, done: false, done_at: null, routine_id: null,
         } }
@@ -66,7 +71,7 @@ function Composer({ initialType, date, close, draftKey }: {
           ...shared, content: text, captured_date: todayKey(), scheduled_date: draft.date === todayKey() ? null : draft.date,
           converted_task_id: null, archived_at: null,
         } })
-      toast(type === 'task' ? 'Task added' : 'Idea saved')
+      toast(type === 'task' ? 'Task added' : type === 'note' ? 'Note saved' : 'Idea saved')
       finish()
     } catch (failure) {
       setError(failure && typeof failure === 'object' && 'message' in failure
@@ -80,17 +85,22 @@ function Composer({ initialType, date, close, draftKey }: {
   return <Sheet open onClose={() => { if (!busy.current) finish() }} title="Quick capture">
     <form className="momentum-form" onSubmit={(event) => { void submit(event) }}>
       <div className="momentum-segment" aria-label="Capture type">
-        <button type="button" aria-pressed={type === 'task'} disabled={pending} onClick={() => setType('task')}>Task</button>
-        <button type="button" aria-pressed={type === 'idea'} disabled={pending} onClick={() => setType('idea')}>Idea</button>
+        {(['task', 'note', 'idea'] as const).map((kind) => <button type="button" key={kind}
+          aria-pressed={type === kind} disabled={pending} onClick={() => change({ type: kind })}>
+          {kind[0].toUpperCase() + kind.slice(1)}
+        </button>)}
       </div>
-      <label>{type === 'task' ? 'Task title' : 'Idea'}
-        <textarea value={draft.text} autoFocus required disabled={pending} placeholder={type === 'idea' ? 'What’s on your mind?' : 'What needs doing?'}
+      <label>{type === 'task' ? 'Task title' : type === 'note' ? 'Note title' : 'Idea'}
+        <textarea value={draft.text} autoFocus required={type !== 'note'} disabled={pending}
+          placeholder={type === 'idea' ? 'What’s on your mind?' : type === 'task' ? 'What needs doing?' : 'Optional title'}
           onChange={(event) => change({ text: event.target.value })} />
       </label>
+      {type === 'note' && <label>Note text<textarea value={draft.body ?? ''} disabled={pending}
+        onChange={(event) => change({ body: event.target.value })} /></label>}
       <label>Scheduled for <input type="date" required value={draft.date} disabled={pending} onChange={(event) => change({ date: event.target.value })} /></label>
       <TagPicker value={draft.tag} onChange={(tag) => { if (!pending) change({ tag }) }} />
       {error && <p role="alert" className="form-error">{error}</p>}
-      <button className="momentum-action" type="submit" disabled={pending}>{pending ? 'Saving…' : type === 'task' ? 'Save task' : 'Save idea'}</button>
+      <button className="momentum-action" type="submit" disabled={pending}>{pending ? 'Saving…' : type === 'task' ? 'Save task' : type === 'note' ? 'Save note' : 'Save idea'}</button>
     </form>
   </Sheet>
 }
@@ -123,7 +133,7 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
 
   return <CaptureContext.Provider value={open}>
     {children}
-    {(type === 'task' || type === 'idea') && <Composer
+    {(type === 'task' || type === 'idea' || type === 'note') && <Composer
       initialType={type} date={validDay(proposedDate) ? proposedDate : todayKey()}
       draftKey={`sb.capture.${owner}`} close={close}
     />}

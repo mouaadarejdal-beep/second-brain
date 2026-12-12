@@ -2,10 +2,10 @@
 // snapshot (optimistic UI) and each adapter translates them to its own
 // persistence. Both sides consume the same op, so they cannot drift.
 
-import type { Attachment, CalendarEvent, DailyLog, Idea, Project, ProjectStep, Routine, Snapshot, Tag, Task } from './types'
+import type { Attachment, CalendarEvent, DailyLog, Idea, Note, Project, ProjectStep, Routine, Snapshot, Tag, Task } from './types'
 
-export type TableName = 'tags' | 'tasks' | 'ideas' | 'routines' | 'projects' | 'steps' | 'logs' | 'attachments' | 'events'
-export type AnyRow = CalendarEvent | Tag | Task | Idea | Routine | Project | ProjectStep | DailyLog | Attachment
+export type TableName = 'tags' | 'tasks' | 'ideas' | 'routines' | 'projects' | 'steps' | 'logs' | 'attachments' | 'events' | 'notes'
+export type AnyRow = CalendarEvent | Note | Tag | Task | Idea | Routine | Project | ProjectStep | DailyLog | Attachment
 
 export type Op =
   | { kind: 'insert'; table: TableName; row: AnyRow }
@@ -86,6 +86,7 @@ export function applyOp(s: Snapshot, op: Op): Snapshot {
         tags: s.tags.filter((t) => t.id !== op.id),
         tasks: s.tasks.map((t) => (t.tag_id === op.id ? { ...t, tag_id: null } : t)),
         ideas: s.ideas.map((i) => (i.tag_id === op.id ? { ...i, tag_id: null } : i)),
+        notes: s.notes.map((note) => note.tag_id === op.id ? { ...note, tag_id: null } : note),
         routines: s.routines.map((r) => (r.tag_id === op.id ? { ...r, tag_id: null } : r)),
         projects: s.projects.map((p) => (p.tag_id === op.id ? { ...p, tag_id: null } : p)),
       }

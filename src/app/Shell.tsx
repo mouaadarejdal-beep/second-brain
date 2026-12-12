@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { IconArchive, IconBulb, IconCalendar, IconChart, IconCheck, IconCompass, IconGear, IconHome } from '../components/Icons'
+import { IconArchive, IconBulb, IconCalendar, IconChart, IconCheck, IconCompass, IconGear, IconHome, IconPencil } from '../components/Icons'
 import { Sheet } from '../components/ui'
 import { useData } from '../data/data-context'
 import { CaptureFAB } from '../features/capture/CaptureFAB'
@@ -20,8 +20,9 @@ const LEGACY = [
   { to: '/home', label: 'Classic Home', icon: IconHome },
 ]
 
-const MODULES: typeof LEGACY = []
-const PHONE: typeof LEGACY = []
+const NOTES = { to: '/notes', label: 'Notes', icon: IconPencil }
+const MODULES: typeof LEGACY = [NOTES]
+const PHONE: typeof LEGACY = [NOTES]
 
 function Brand() {
   return <Link to="/" className="momentum-brand"><span className="momentum-mark" aria-hidden="true" />second brain</Link>

@@ -11,6 +11,7 @@ const TABLE: Record<TableName, string> = {
   tags: 'tags',
   tasks: 'tasks',
   ideas: 'ideas',
+  notes: 'notes',
   routines: 'routines',
   projects: 'projects',
   steps: 'project_steps',
@@ -25,6 +26,7 @@ const BUCKET = 'files'
 const COLS: Record<TableName, string[]> = {
   tags: ['id', 'name', 'color', 'created_at'],
   tasks: ['id', 'title', 'notes', 'scheduled_date', 'done', 'done_at', 'tag_id', 'routine_id', 'routine_date', 'due_date', 'completion_date', 'created_at'],
+  notes: ['id', 'title', 'body', 'note_date', 'tag_id', 'study_file_id', 'created_at', 'updated_at'],
   ideas: ['id', 'content', 'captured_date', 'scheduled_date', 'tag_id', 'converted_task_id', 'archived_at', 'created_at'],
   routines: ['id', 'title', 'tag_id', 'active', 'created_at'],
   projects: ['id', 'name', 'description', 'tag_id', 'target_date', 'status', 'idea_id', 'archived_at', 'created_at'],
@@ -61,7 +63,7 @@ export function remoteAdapter(client: SupabaseClient, owner: string): Adapter {
         for (;;) {
           const { data, error } = await client.from(TABLE[name]).select('*').eq('user_id', owner)
             .order('id', { ascending: true }).range(rows.length, rows.length + pageSize - 1)
-          if (error && name === 'events' && ['42P01', 'PGRST205'].includes(error.code)) break
+          if (error && ['events', 'notes'].includes(name) && ['42P01', 'PGRST205'].includes(error.code)) break
           if (error) throw error
           if (!data?.length) break
           rows.push(...data)

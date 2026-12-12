@@ -416,6 +416,7 @@ export function DataProvider({ children, owner = 'local' }: { children: ReactNod
       },
 
       signOut() {
+        try { sessionStorage.removeItem(`sb.capture.${owner}`) } catch { /* Storage may be unavailable. */ }
         supabase?.auth.signOut()
       },
     }

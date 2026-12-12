@@ -334,3 +334,7 @@
   .momentum-priority h2 { max-width: 90%; }
   .momentum-priority .momentum-mark { opacity: .3; }
 }
+
+.note-body { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 72ch; }
+.notes-layout .momentum-task-title[aria-pressed='true'] { background: var(--tint); color: var(--accent); }
+.note-reading .momentum-actions { justify-content: space-between; }

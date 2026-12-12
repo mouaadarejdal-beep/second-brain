@@ -104,11 +104,23 @@ export interface CalendarEvent {
   created_at: string
 }
 
+export interface Note {
+  id: string
+  title: string
+  body: string
+  note_date: string
+  tag_id: string | null
+  study_file_id?: string | null
+  created_at: string
+  updated_at: string
+}
+
 export interface Snapshot {
   tags: Tag[]
   tasks: Task[]
   events: CalendarEvent[]
   ideas: Idea[]
+  notes: Note[]
   routines: Routine[]
   projects: Project[]
   steps: ProjectStep[]
@@ -121,6 +133,7 @@ export const emptySnapshot = (): Snapshot => ({
   tasks: [],
   events: [],
   ideas: [],
+  notes: [],
   routines: [],
   projects: [],
   steps: [],

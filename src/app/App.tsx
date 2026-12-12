@@ -6,6 +6,7 @@ import { CaptureProvider } from '../features/capture/CaptureFAB'
 import { SignIn } from '../features/auth/SignIn'
 import { useSession } from '../features/auth/session'
 import { Home } from '../features/home/Home'
+import { Notes } from '../features/notes/Notes'
 import { Ideas } from '../features/ideas/Ideas'
 import { Plan } from '../features/plan/Plan'
 import { Today } from '../features/today/Today'
@@ -47,6 +48,7 @@ function Loaded() {
           <Route path="/" element={<Today />} />
           <Route path="/todo" element={<Todo />} />
           <Route path="/program" element={<Program />} />
+          <Route path="/notes" element={<Notes />} />
           <Route path="/home" element={<Home />} />
           <Route path="/ideas" element={<Ideas />} />
           <Route path="/plan" element={<Plan />} />

@@ -14,7 +14,7 @@ const THEME_OPTIONS: { value: ThemePref; label: string; icon: typeof IconSun }[]
   { value: 'dark', label: 'Dark', icon: IconMoon },
 ]
 
-function TagManager() {
+export function TagManager() {
   const { snap, addTag, updateTag, removeTag } = useData()
   const [name, setName] = useState('')
   const [color, setColor] = useState(TAG_COLORS[0])
