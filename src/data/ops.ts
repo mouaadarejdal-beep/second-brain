@@ -2,10 +2,10 @@
 // snapshot (optimistic UI) and each adapter translates them to its own
 // persistence. Both sides consume the same op, so they cannot drift.
 
-import type { Attachment, CalendarEvent, DailyLog, Idea, Note, Project, ProjectStep, Routine, Snapshot, Tag, Task } from './types'
+import type { Attachment, CalendarEvent, DailyLog, Idea, Note, Project, ProjectStep, Routine, Snapshot, StudySubject, Tag, Task } from './types'
 
-export type TableName = 'tags' | 'tasks' | 'ideas' | 'routines' | 'projects' | 'steps' | 'logs' | 'attachments' | 'events' | 'notes'
-export type AnyRow = CalendarEvent | Note | Tag | Task | Idea | Routine | Project | ProjectStep | DailyLog | Attachment
+export type TableName = 'tags' | 'tasks' | 'ideas' | 'routines' | 'projects' | 'steps' | 'logs' | 'attachments' | 'events' | 'notes' | 'subjects'
+export type AnyRow = StudySubject | CalendarEvent | Note | Tag | Task | Idea | Routine | Project | ProjectStep | DailyLog | Attachment
 
 export type Op =
   | { kind: 'insert'; table: TableName; row: AnyRow }
@@ -69,6 +69,10 @@ export function applyOp(s: Snapshot, op: Op): Snapshot {
         listOf(s, op.table).map((r) => (r.id === op.id ? ({ ...r, ...op.patch } as AnyRow) : r)),
       )
     case 'remove':
+      if (op.table === 'attachments') {
+        return { ...s, attachments: s.attachments.filter((file) => file.id !== op.id),
+          notes: s.notes.map((note) => note.study_file_id === op.id ? { ...note, study_file_id: null } : note) }
+      }
       return withList(
         s,
         op.table,
@@ -86,6 +90,7 @@ export function applyOp(s: Snapshot, op: Op): Snapshot {
         tags: s.tags.filter((t) => t.id !== op.id),
         tasks: s.tasks.map((t) => (t.tag_id === op.id ? { ...t, tag_id: null } : t)),
         ideas: s.ideas.map((i) => (i.tag_id === op.id ? { ...i, tag_id: null } : i)),
+        subjects: s.subjects.map((subject) => subject.tag_id === op.id ? { ...subject, tag_id: null } : subject),
         notes: s.notes.map((note) => note.tag_id === op.id ? { ...note, tag_id: null } : note),
         routines: s.routines.map((r) => (r.tag_id === op.id ? { ...r, tag_id: null } : r)),
         projects: s.projects.map((p) => (p.tag_id === op.id ? { ...p, tag_id: null } : p)),

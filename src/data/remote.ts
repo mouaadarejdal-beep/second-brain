@@ -12,6 +12,7 @@ const TABLE: Record<TableName, string> = {
   tasks: 'tasks',
   ideas: 'ideas',
   notes: 'notes',
+  subjects: 'study_subjects',
   routines: 'routines',
   projects: 'projects',
   steps: 'project_steps',
@@ -25,7 +26,8 @@ const BUCKET = 'files'
 // user_id is never sent: the DB defaults it to auth.uid().
 const COLS: Record<TableName, string[]> = {
   tags: ['id', 'name', 'color', 'created_at'],
-  tasks: ['id', 'title', 'notes', 'scheduled_date', 'done', 'done_at', 'tag_id', 'routine_id', 'routine_date', 'due_date', 'completion_date', 'created_at'],
+  tasks: ['id', 'title', 'notes', 'scheduled_date', 'done', 'done_at', 'tag_id', 'routine_id', 'routine_date', 'due_date', 'completion_date', 'study_subject_id', 'created_at'],
+  subjects: ['id', 'name', 'tag_id', 'archived_at', 'created_at'],
   notes: ['id', 'title', 'body', 'note_date', 'tag_id', 'study_file_id', 'created_at', 'updated_at'],
   ideas: ['id', 'content', 'captured_date', 'scheduled_date', 'tag_id', 'converted_task_id', 'archived_at', 'created_at'],
   routines: ['id', 'title', 'tag_id', 'active', 'created_at'],
@@ -33,7 +35,7 @@ const COLS: Record<TableName, string[]> = {
   steps: ['id', 'project_id', 'title', 'done', 'position', 'created_at'],
   logs: ['id', 'date', 'mood', 'reflected_at', 'note', 'created_at'],
   events: ['id', 'title', 'start_at', 'end_at', 'event_zone', 'event_date', 'task_id', 'created_at'],
-  attachments: ['id', 'parent_id', 'parent_type', 'file_url', 'file_name', 'file_type', 'size', 'created_at'],
+  attachments: ['id', 'parent_id', 'parent_type', 'file_url', 'file_name', 'file_type', 'size', 'subject_id', 'pinned_at', 'created_at'],
 }
 
 function pick(table: TableName, row: Record<string, unknown>): Record<string, unknown> {
@@ -63,7 +65,7 @@ export function remoteAdapter(client: SupabaseClient, owner: string): Adapter {
         for (;;) {
           const { data, error } = await client.from(TABLE[name]).select('*').eq('user_id', owner)
             .order('id', { ascending: true }).range(rows.length, rows.length + pageSize - 1)
-          if (error && ['events', 'notes'].includes(name) && ['42P01', 'PGRST205'].includes(error.code)) break
+          if (error && ['events', 'notes', 'subjects'].includes(name) && ['42P01', 'PGRST205'].includes(error.code)) break
           if (error) throw error
           if (!data?.length) break
           rows.push(...data)
@@ -175,7 +177,6 @@ export function remoteAdapter(client: SupabaseClient, owner: string): Adapter {
         upsert: true,
       })
       if (error) throw error
-      await idbDelete(att.id).catch(() => {}) // uploaded — drop the queued copy
       return { file_url: path }
     },
 
@@ -196,9 +197,11 @@ export function remoteAdapter(client: SupabaseClient, owner: string): Adapter {
     },
 
     async deleteFile(att) {
+      await requireUserId()
       await idbDelete(att.id).catch(() => {})
       if (att.file_url && !att.file_url.startsWith('idb:')) {
-        await client.storage.from(BUCKET).remove([att.file_url]).catch(() => {})
+        const { error } = await client.storage.from(BUCKET).remove([att.file_url])
+        if (error) throw error
       }
     },
   }

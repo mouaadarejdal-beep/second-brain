@@ -11,7 +11,7 @@ import { uid } from '../../lib/ids'
 import { CaptureContext, useCapture } from './capture-context'
 import type { CaptureType } from './capture-context'
 
-type Draft = { id: string; text: string; body?: string; tag: string | null; date: string; type?: CaptureType }
+type Draft = { id: string; text: string; body?: string; tag: string | null; date: string; type?: CaptureType; subject?: string }
 
 function loadDraft(key: string, date: string): Draft {
   try {
@@ -21,10 +21,13 @@ function loadDraft(key: string, date: string): Draft {
   return { id: uid(), text: '', tag: null, date }
 }
 
-function Composer({ initialType, date, close, draftKey }: {
-  initialType: CaptureType; date: string; close: () => void; draftKey: string
+function Composer({ initialType, date, close, draftKey, subject }: {
+  initialType: CaptureType; date: string; close: () => void; draftKey: string; subject?: string
 }) {
-  const [draft, setDraft] = useState(() => loadDraft(draftKey, date))
+  const [draft, setDraft] = useState(() => {
+    const saved = loadDraft(draftKey, date)
+    return { ...saved, subject: saved.subject ?? subject } as Draft
+  })
   const type = draft.type ?? initialType
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
@@ -66,6 +69,7 @@ function Composer({ initialType, date, close, draftKey }: {
       } else await execute(type === 'task'
         ? { kind: 'insertOnce', table: 'tasks', row: {
           ...shared, title: text, notes: null, scheduled_date: draft.date, done: false, done_at: null, routine_id: null,
+          ...(draft.subject ? { study_subject_id: draft.subject } : {}),
         } }
         : { kind: 'insertOnce', table: 'ideas', row: {
           ...shared, content: text, captured_date: todayKey(), scheduled_date: draft.date === todayKey() ? null : draft.date,
@@ -112,12 +116,15 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
   const query = new URLSearchParams(location.search)
   const type = query.get('capture')
   const proposedDate = query.get('captureDate')
+  const proposedSubject = query.get('captureSubject')
   const opener = useRef<HTMLElement | null>(null)
-  const open = useCallback((kind: CaptureType = 'task', date = todayKey()) => {
+  const open = useCallback((kind: CaptureType = 'task', date = todayKey(), subject?: string) => {
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const next = new URLSearchParams(location.search)
     next.set('capture', kind)
     next.set('captureDate', date)
+    if (subject) next.set('captureSubject', subject)
+    else next.delete('captureSubject')
     void navigate({ pathname: location.pathname, search: next.toString() }, { state: { capture: true } })
   }, [location.pathname, location.search, navigate])
 
@@ -126,6 +133,7 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
     else {
       query.delete('capture')
       query.delete('captureDate')
+      query.delete('captureSubject')
       void navigate({ pathname: location.pathname, search: query.toString() }, { replace: true })
     }
     queueMicrotask(() => opener.current?.focus())
@@ -135,7 +143,7 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
     {children}
     {(type === 'task' || type === 'idea' || type === 'note') && <Composer
       initialType={type} date={validDay(proposedDate) ? proposedDate : todayKey()}
-      draftKey={`sb.capture.${owner}`} close={close}
+      draftKey={`sb.capture.${owner}`} close={close} subject={proposedSubject ?? undefined}
     />}
   </CaptureContext.Provider>
 }

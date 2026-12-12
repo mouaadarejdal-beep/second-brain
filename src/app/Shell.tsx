@@ -21,7 +21,7 @@ const LEGACY = [
 ]
 
 const NOTES = { to: '/notes', label: 'Notes', icon: IconPencil }
-const MODULES: typeof LEGACY = [NOTES]
+const MODULES: typeof LEGACY = [{ to: '/study', label: 'Study', icon: IconCompass }, NOTES]
 const PHONE: typeof LEGACY = [NOTES]
 
 function Brand() {

@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useToast } from '../components/toast-context'
 import { uid } from '../lib/ids'
-import { idbGet, idbPut } from '../lib/idb'
+import { idbGet, listFileJobs, saveFileJob, type FileJob } from '../lib/idb'
+import { runFileJob } from './file-jobs'
 import { todayKey } from '../lib/dates'
 import { supabase } from '../lib/supabase'
 import type { Adapter } from './adapter'
@@ -111,43 +112,67 @@ export function DataProvider({ children, owner = 'local' }: { children: ReactNod
     })
   }, [execute, toast])
 
-  // Cloud freshness: refetch when the window regains focus (device hopping),
-  // and retry queued attachment uploads when the network returns.
-  const retryQueuedUploads = useCallback(() => {
-    if (adapter.mode !== 'cloud') return
-    for (const att of snapRef.current.attachments.filter((a) => a.file_url === '')) {
-      idbGet(att.id)
-        .then((blob) => (blob ? adapter.putFile(att, blob) : null))
-        .then((patch) => {
-          if (patch) commitOp({ kind: 'update', table: 'attachments', id: att.id, patch })
-        })
-        .catch(() => {}) // still offline — next retry will pick it up
+  const [fileJobs, setFileJobs] = useState<FileJob[]>([])
+  const [fileError, setFileError] = useState<string | null>(null)
+  const activeJobs = useRef(new Map<string, Promise<void>>())
+
+  const processFile = useCallback((job: FileJob) => {
+    const id = job.attachment.id
+    const running = activeJobs.current.get(id)
+    if (running) return running
+    const request = runFileJob(job, adapter, execute)
+      .then(() => {
+        if (active.current) setFileJobs((jobs) => jobs.filter((item) => item.attachment.id !== id))
+      })
+      .catch((error) => {
+        if (active.current) setFileError(errMsg(error))
+        throw error
+      })
+      .finally(() => activeJobs.current.delete(id))
+    activeJobs.current.set(id, request)
+    return request
+  }, [adapter, execute])
+
+  const retryFiles = useCallback(async () => {
+    if (!active.current || typeof indexedDB === 'undefined') return
+    try {
+      const jobs = await listFileJobs(owner)
+      if (!active.current) return
+      setFileJobs(jobs)
+      setFileError(null)
+      await Promise.allSettled(jobs.map(processFile))
+      if (adapter.mode !== 'cloud') return
+      // Older clients stored queued bytes with only the attachment row as a pointer.
+      const known = new Set(jobs.map(({ attachment }) => attachment.id))
+      for (const att of snapRef.current.attachments) {
+        if (att.file_url || known.has(att.id) || !(await idbGet(att.id))) continue
+        const job: FileJob = { owner, attachment: att, kind: 'upload' }
+        await saveFileJob(job)
+        await processFile(job).catch(() => {})
+      }
+    } catch (error) {
+      if (active.current) setFileError(errMsg(error))
     }
-  }, [adapter, commitOp])
+  }, [adapter, owner, processFile])
 
   useEffect(() => {
-    if (adapter.mode !== 'cloud') return
-    let last = Date.now()
-    const onFocus = () => {
+    if (!hasSnapshot) return
+    void retryFiles()
+    const refresh = () => {
       if (document.visibilityState === 'hidden') return
-      if (Date.now() - last < 15_000) return
-      last = Date.now()
       reload()
-      retryQueuedUploads()
+      void retryFiles()
     }
-    window.addEventListener('focus', onFocus)
-    document.addEventListener('visibilitychange', onFocus)
-    window.addEventListener('online', retryQueuedUploads)
+    const online = () => { void retryFiles() }
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('online', online)
     return () => {
-      window.removeEventListener('focus', onFocus)
-      document.removeEventListener('visibilitychange', onFocus)
-      window.removeEventListener('online', retryQueuedUploads)
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener('online', online)
     }
-  }, [adapter, reload, retryQueuedUploads])
-
-  useEffect(() => {
-    if (ready) retryQueuedUploads()
-  }, [ready, retryQueuedUploads])
+  }, [hasSnapshot, reload, retryFiles])
 
   // Morning routines: each active routine materializes into a real (editable)
   // task for today. Runs on load, on tab focus, and past midnight rollover.
@@ -363,37 +388,49 @@ export function DataProvider({ children, owner = 'local' }: { children: ReactNod
         commitOp({ kind: 'deleteTag', id })
       },
 
-      async attach(parentType, parentId, files) {
+      fileJobs,
+      fileError,
+      retryFiles,
+
+      async attach(parentType, parentId, files, subjectId) {
         for (const file of files) {
-          const att: Attachment = {
-            id: uid(),
-            parent_id: parentId,
-            parent_type: parentType,
-            file_url: '',
-            file_name: file.name || `photo-${Date.now()}.jpg`,
-            file_type: file.type || 'application/octet-stream',
-            size: file.size,
-            created_at: nowIso(),
-          }
-          try {
-            await idbPut(att.id, file)
-          } catch (e) {
-            toast(errMsg(e))
+          if (file.size > 25 * 1024 * 1024) {
+            setFileError('Choose a file that is 25 MiB or smaller.')
             continue
           }
-          commitOp({ kind: 'insert', table: 'attachments', row: att })
-          adapter
-            .putFile(att, file)
-            .then((patch) => {
-              if (patch) commitOp({ kind: 'update', table: 'attachments', id: att.id, patch })
-            })
-            .catch(() => toast('Upload queued — retrying when you’re back online'))
+          const id = uid()
+          const att: Attachment = {
+            id, parent_id: parentType === 'study' ? id : parentId, parent_type: parentType,
+            ...(parentType === 'study' ? { subject_id: subjectId ?? null, pinned_at: null } : {}),
+            file_url: '', file_name: file.name || `photo-${Date.now()}.jpg`,
+            file_type: file.type || 'application/octet-stream', size: file.size, created_at: nowIso(),
+          }
+          const job: FileJob = { owner, attachment: att, kind: 'upload' }
+          try {
+            await saveFileJob(job, file)
+            setFileJobs((jobs) => [...jobs, job])
+            setFileError(null)
+            await processFile(job)
+          } catch (error) {
+            setFileError(errMsg(error))
+            toast('The file could not finish saving. Open Files to retry.')
+          }
         }
       },
 
-      removeAttachment(att) {
-        commitOp({ kind: 'remove', table: 'attachments', id: att.id })
-        adapter.deleteFile(att).catch(() => {})
+      async removeAttachment(att) {
+        const running = activeJobs.current.get(att.id)
+        if (running) await running.catch(() => {})
+        const current = snapRef.current.attachments.find((row) => row.id === att.id) ?? att
+        const job: FileJob = { owner, attachment: current, kind: 'remove' }
+        try {
+          await saveFileJob(job)
+          setFileJobs((jobs) => [...jobs.filter((item) => item.attachment.id !== att.id), job])
+          await processFile(job)
+        } catch (error) {
+          setFileError(errMsg(error))
+          toast('File removal is pending.')
+        }
       },
 
       async openAttachment(att) {
@@ -420,7 +457,7 @@ export function DataProvider({ children, owner = 'local' }: { children: ReactNod
         supabase?.auth.signOut()
       },
     }
-  }, [adapter, commitOp, execute, hasSnapshot, loadError, owner, ready, reload, snap, toast])
+  }, [adapter, commitOp, execute, fileError, fileJobs, hasSnapshot, loadError, owner, processFile, ready, reload, retryFiles, snap, toast])
 
   return <DataContext.Provider value={api}>{children}</DataContext.Provider>
 }

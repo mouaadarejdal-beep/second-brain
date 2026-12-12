@@ -29,6 +29,7 @@ export interface Task {
   routine_date?: string | null
   due_date?: string | null
   completion_date?: string | null
+  study_subject_id?: string | null
   created_at: string
 }
 
@@ -85,7 +86,9 @@ export interface DailyLog {
 export interface Attachment {
   id: string
   parent_id: string
-  parent_type: 'task' | 'idea'
+  parent_type: 'task' | 'idea' | 'study'
+  subject_id?: string | null
+  pinned_at?: string | null
   file_url: string // '' = upload queued (cloud), 'idb:<id>' = on-device, else storage path
   file_name: string
   file_type: string
@@ -115,12 +118,21 @@ export interface Note {
   updated_at: string
 }
 
+export interface StudySubject {
+  id: string
+  name: string
+  tag_id: string | null
+  archived_at: string | null
+  created_at: string
+}
+
 export interface Snapshot {
   tags: Tag[]
   tasks: Task[]
   events: CalendarEvent[]
   ideas: Idea[]
   notes: Note[]
+  subjects: StudySubject[]
   routines: Routine[]
   projects: Project[]
   steps: ProjectStep[]
@@ -134,6 +146,7 @@ export const emptySnapshot = (): Snapshot => ({
   events: [],
   ideas: [],
   notes: [],
+  subjects: [],
   routines: [],
   projects: [],
   steps: [],

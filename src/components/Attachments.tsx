@@ -60,11 +60,14 @@ export function AttachmentTile({ att, label }: { att: Attachment; label?: string
 
 /** A task/idea card's attachment row: existing files + add/camera buttons. */
 export function AttachmentStrip({ parentType, parentId }: { parentType: 'task' | 'idea'; parentId: string }) {
-  const { snap, attach } = useData()
+  const { snap, attach, fileJobs, fileError, retryFiles } = useData()
   const fileRef = useRef<HTMLInputElement>(null)
   const camRef = useRef<HTMLInputElement>(null)
   const touch = isTouchDevice()
   const atts = attachmentsFor(snap.attachments, parentType, parentId)
+
+  const pending = fileJobs.filter((job) => job.attachment.parent_id === parentId &&
+    job.attachment.parent_type === parentType && !atts.some((att) => att.id === job.attachment.id))
 
   const onFiles = (list: FileList | null) => {
     if (list && list.length > 0) void attach(parentType, parentId, [...list])
@@ -72,6 +75,8 @@ export function AttachmentStrip({ parentType, parentId }: { parentType: 'task' |
 
   return (
     <div className="atts">
+      {pending.map((job) => <span className="muted" key={job.attachment.id}>{job.attachment.file_name} · Pending</span>)}
+      {fileError && <button type="button" className="btn small" title={fileError} onClick={() => { void retryFiles() }}>Retry files</button>}
       {atts.map((a) => (
         <AttachmentTile key={a.id} att={a} />
       ))}

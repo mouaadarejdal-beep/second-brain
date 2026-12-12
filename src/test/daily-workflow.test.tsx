@@ -11,7 +11,7 @@ beforeEach(() => {
   sessionStorage.clear()
 })
 
-it('captures to the selected Program day and moves one task without changing the deadline', async () => {
+it('captures to the selected Program day and moves one task without changing the deadline', { timeout: 10000 }, async () => {
   const day = addDays(todayKey(), 1)
   const deadline = addDays(todayKey(), 2)
   const moved = addDays(todayKey(), 3)

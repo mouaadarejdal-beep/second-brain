@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react'
 import type { Attachment, Idea, Mood, Project, ProjectStep, Routine, Snapshot, Tag, Task } from './types'
 import { emptySnapshot } from './types'
+import type { FileJob } from '../lib/idb'
 import type { Op } from './ops'
 
 export interface DataApi {
@@ -46,7 +47,10 @@ export interface DataApi {
   updateTag(id: string, patch: Partial<Tag>): void
   removeTag(id: string): void
 
-  attach(parentType: 'task' | 'idea', parentId: string, files: File[]): Promise<void>
+  fileJobs: FileJob[]
+  fileError: string | null
+  retryFiles(): Promise<void>
+  attach(parentType: Attachment['parent_type'], parentId: string, files: File[], subjectId?: string | null): Promise<void>
   removeAttachment(att: Attachment): void
   openAttachment(att: Attachment): Promise<void>
   attachmentUrl(att: Attachment): Promise<string>
@@ -86,6 +90,9 @@ export const DataContext = createContext<DataApi>({
   addTag: noop,
   updateTag: noop,
   removeTag: noop,
+  fileJobs: [],
+  fileError: null,
+  retryFiles: async () => {},
   attach: async () => {},
   removeAttachment: noop,
   openAttachment: async () => {},

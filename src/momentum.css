@@ -338,3 +338,6 @@
 .note-body { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 72ch; }
 .notes-layout .momentum-task-title[aria-pressed='true'] { background: var(--tint); color: var(--accent); }
 .note-reading .momentum-actions { justify-content: space-between; }
+
+.study-file { border-top: 1px solid var(--line); display: grid; gap: 8px; padding-block: 12px; }
+.study-file > small { color: var(--muted); overflow-wrap: anywhere; }
