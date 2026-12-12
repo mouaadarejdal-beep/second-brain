@@ -144,6 +144,7 @@ export function Program() {
           {snap.notes.filter((note) => note.note_date === day).map((note) => <Link key={note.id}
             to={`/notes?date=${day}&note=${note.id}`}>{noteTitle(note)}</Link>)}
         </section>}
+        {snap.focus.some((session) => session.activity_date === day && session.mode === 'work') && <Link to="/study">Focus activity recorded</Link>}
         {snap.logs.find((log) => log.date === day)?.mood && <p>Reflection recorded</p>}
       </section>
     </div>

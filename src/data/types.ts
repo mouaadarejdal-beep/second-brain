@@ -126,6 +126,19 @@ export interface StudySubject {
   created_at: string
 }
 
+export interface FocusSession {
+  id: string
+  task_id: string | null
+  subject_id: string | null
+  mode: 'work' | 'break'
+  start_at: string
+  end_at: string
+  focused_seconds: number
+  activity_date: string
+  activity_zone: string
+  outcome: 'complete' | 'early'
+}
+
 export interface Snapshot {
   tags: Tag[]
   tasks: Task[]
@@ -133,6 +146,7 @@ export interface Snapshot {
   ideas: Idea[]
   notes: Note[]
   subjects: StudySubject[]
+  focus: FocusSession[]
   routines: Routine[]
   projects: Project[]
   steps: ProjectStep[]
@@ -147,6 +161,7 @@ export const emptySnapshot = (): Snapshot => ({
   ideas: [],
   notes: [],
   subjects: [],
+  focus: [],
   routines: [],
   projects: [],
   steps: [],

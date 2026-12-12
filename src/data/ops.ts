@@ -2,10 +2,10 @@
 // snapshot (optimistic UI) and each adapter translates them to its own
 // persistence. Both sides consume the same op, so they cannot drift.
 
-import type { Attachment, CalendarEvent, DailyLog, Idea, Note, Project, ProjectStep, Routine, Snapshot, StudySubject, Tag, Task } from './types'
+import type { Attachment, CalendarEvent, DailyLog, FocusSession, Idea, Note, Project, ProjectStep, Routine, Snapshot, StudySubject, Tag, Task } from './types'
 
-export type TableName = 'tags' | 'tasks' | 'ideas' | 'routines' | 'projects' | 'steps' | 'logs' | 'attachments' | 'events' | 'notes' | 'subjects'
-export type AnyRow = StudySubject | CalendarEvent | Note | Tag | Task | Idea | Routine | Project | ProjectStep | DailyLog | Attachment
+export type TableName = 'tags' | 'tasks' | 'ideas' | 'routines' | 'projects' | 'steps' | 'logs' | 'attachments' | 'events' | 'notes' | 'subjects' | 'focus'
+export type AnyRow = FocusSession | StudySubject | CalendarEvent | Note | Tag | Task | Idea | Routine | Project | ProjectStep | DailyLog | Attachment
 
 export type Op =
   | { kind: 'insert'; table: TableName; row: AnyRow }
@@ -100,6 +100,7 @@ export function applyOp(s: Snapshot, op: Op): Snapshot {
         ...s,
         [op.table]: (s[op.table] as AnyRow[]).filter((r) => r.id !== op.id),
         attachments: s.attachments.filter((a) => !op.attachmentIds.includes(a.id)),
+        focus: op.table === 'tasks' ? s.focus.map((session) => session.task_id === op.id ? { ...session, task_id: null } : session) : s.focus,
         events: op.table === 'tasks' ? s.events.filter((event) => event.task_id !== op.id) : s.events,
         ideas: op.table === 'tasks'
           ? s.ideas.map((idea) => idea.converted_task_id === op.id ? { ...idea, converted_task_id: null } : idea)

@@ -3,6 +3,7 @@ import { ToastProvider } from '../components/ui'
 import { useData } from '../data/data-context'
 import { DataProvider } from '../data/provider'
 import { CaptureProvider } from '../features/capture/CaptureFAB'
+import { FocusProvider } from '../features/focus/FocusProvider'
 import { SignIn } from '../features/auth/SignIn'
 import { useSession } from '../features/auth/session'
 import { Home } from '../features/home/Home'
@@ -43,7 +44,7 @@ function Loaded() {
   }
   return (
     <HashRouter>
-      <CaptureProvider><Shell>
+      <CaptureProvider><FocusProvider><Shell>
         {loadError && <p className="sync-warning" role="alert">Refresh failed. Showing your last loaded data. <button type="button" className="btn small" onClick={reload}>Retry</button></p>}
         <Routes>
           <Route path="/" element={<Today />} />
@@ -57,7 +58,7 @@ function Loaded() {
           <Route path="/stats" element={<Stats />} />
           <Route path="*" element={<Today />} />
         </Routes>
-      </Shell></CaptureProvider>
+      </Shell></FocusProvider></CaptureProvider>
     </HashRouter>
   )
 }

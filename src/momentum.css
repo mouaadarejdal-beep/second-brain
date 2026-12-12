@@ -341,3 +341,24 @@
 
 .study-file { border-top: 1px solid var(--line); display: grid; gap: 8px; padding-block: 12px; }
 .study-file > small { color: var(--muted); overflow-wrap: anywhere; }
+
+.focus-dock {
+  position: fixed; right: 16px; bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 10px); z-index: 45;
+  display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 14px; max-width: calc(100vw - 32px);
+  border: 1px solid #3b486d; border-radius: 6px 20px 6px 6px; background: #202945; color: #f2f3fe;
+  animation: focus-appear 310ms var(--ease-out) both;
+}
+.focus-dock > span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.focus-digits { font-family: var(--font-digits); font-variant-numeric: tabular-nums; font-weight: 700; }
+.focus-panel { padding: 16px; background: #202945; color: #f2f3fe; border-radius: 6px 29px 6px 6px; }
+.focus-panel .focus-digits { font-size: clamp(2.6rem, 14vw, 4.5rem); line-height: 1.14; }
+.focus-panel :focus-visible { outline-color: var(--lime); }
+.focus-panel { animation: focus-appear 400ms var(--ease-out) both; }
+.momentum-task.is-complete { animation: record-appear 320ms var(--ease-out) both; }
+.sheet:has(.momentum-form) { animation: focus-appear 300ms var(--ease-out) both; }
+@keyframes focus-appear { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes record-appear { from { opacity: .5; } to { opacity: 1; } }
+@media (min-width: 1152px) { .focus-dock { bottom: 18px; } }
+@media (prefers-reduced-motion: reduce) {
+  .focus-dock, .focus-panel, .momentum-task.is-complete, .sheet:has(.momentum-form) { animation: none; }
+}

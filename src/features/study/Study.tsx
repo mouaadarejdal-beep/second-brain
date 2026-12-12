@@ -6,9 +6,10 @@ import { TagPicker } from '../../components/TagBits'
 import { Sheet } from '../../components/ui'
 import { useData } from '../../data/data-context'
 import type { Attachment, StudySubject } from '../../data/types'
-import { todayKey } from '../../lib/dates'
+import { humanDate, todayKey } from '../../lib/dates'
 import { uid } from '../../lib/ids'
 import { useCapture } from '../capture/capture-context'
+import { useFocus } from '../focus/focus-context'
 import { TaskRow } from '../tasks/TaskRow'
 
 function SubjectEditor({ subject, close }: { subject?: StudySubject; close: () => void }) {
@@ -78,6 +79,8 @@ export function Study() {
   const [search, setSearch] = useState('')
   const [error, setError] = useState('')
   const capture = useCapture()
+  const focus = useFocus()
+  const [focusTask, setFocusTask] = useState('')
   const selected = snap.subjects.find((subject) => subject.id === query.get('subject'))
   const subjects = snap.subjects.filter((subject) => !subject.archived_at)
   const allFiles = new Map(snap.attachments.filter((file) => file.parent_type === 'study').map((file) => [file.id, file]))
@@ -90,6 +93,8 @@ export function Study() {
   const library = files.filter((file) => file.file_name.toLowerCase().includes(search.toLowerCase().trim()))
   const pins = files.filter((file) => file.pinned_at)
   const tasks = snap.tasks.filter((task) => task.study_subject_id && (!selected || task.study_subject_id === selected.id))
+  const history = snap.focus.filter((session) => !selected || session.subject_id === selected.id)
+    .sort((a, b) => b.end_at.localeCompare(a.end_at))
   return <div className="momentum-page">
     <header className="momentum-page-header"><p className="momentum-kicker">Learning workspace</p><h1 className="momentum-title">Study</h1></header>
     <div className="momentum-actions">
@@ -101,6 +106,17 @@ export function Study() {
     </div>
     <div className="momentum-split">
       <div className="stack">
+        <section className="momentum-card stack">
+          <h2 className="momentum-heading">Pomodoro</h2>
+          <select aria-label="Task for focus" value={focusTask} onChange={(event) => setFocusTask(event.target.value)}>
+            <option value="">Focus without a task</option>
+            {tasks.filter((task) => !task.done).map((task) => <option key={task.id} value={task.id}>{task.title}</option>)}
+          </select>
+          <div className="momentum-actions">
+            <button type="button" className="momentum-action" onClick={() => focus.start('work', tasks.find((task) => task.id === focusTask), selected?.id)}>Start 25-minute focus</button>
+            <button type="button" className="momentum-action secondary" onClick={() => focus.start('break', undefined, selected?.id)}>Start 5-minute break</button>
+          </div>
+        </section>
         <section className="momentum-card stack">
           <h2 className="momentum-heading">Study plan</h2>
           {tasks.length ? <ul className="momentum-task-list">{tasks.map((task) => <TaskRow key={task.id} task={task} />)}</ul>
@@ -118,6 +134,13 @@ export function Study() {
             </select>
           </div>}
           {error && <p role="alert">{error}</p>}
+        </section>
+        <section className="momentum-card stack">
+          <h2 className="momentum-heading">Focus history</h2>
+          {history.length ? <ul className="momentum-task-list">{history.slice(0, 10).map((session) => <li className="momentum-task" key={session.id}>
+            <time className="momentum-time">{humanDate(session.activity_date)}</time>
+            <span>{snap.tasks.find((task) => task.id === session.task_id)?.title ?? (session.mode === 'work' ? 'Focus' : 'Break')} · {Math.floor(session.focused_seconds / 60)} min {session.focused_seconds % 60} sec</span>
+          </li>)}</ul> : <p className="muted">No saved sessions yet.</p>}
         </section>
         <section className="momentum-card stack">
           <h2 className="momentum-heading">Pinned material</h2>

@@ -6,6 +6,7 @@ import { useData } from '../../data/data-context'
 import { dateKey, dayInZone, deviceZone } from '../../lib/dates'
 import { useNow } from '../../lib/useNow'
 import { useCapture } from '../capture/capture-context'
+import { useFocus } from '../focus/focus-context'
 import { ReflectionCard } from '../home/Home'
 import { TaskRow } from '../tasks/TaskRow'
 import { useTaskCompletion } from '../tasks/useTaskCompletion'
@@ -18,6 +19,7 @@ export function Today() {
   const day = dateKey(now)
   const capture = useCapture()
   const mark = useTaskCompletion()
+  const focus = useFocus()
   const [selected, setSelected] = useState<(typeof PHASES)[number] | null>(null)
   const phase = selected ?? (now.getHours() < 12 ? 'Morning' : now.getHours() >= 20 ? 'Evening' : 'Day')
   const agenda = agendaFor(snap, day)
@@ -39,14 +41,14 @@ export function Today() {
           <span className="momentum-mark" aria-hidden="true" />
           <div className="momentum-actions">
             {priority ? <>
-              <Link className="momentum-action lime" to="/todo"><IconArrowRight size={18} /> Today’s tasks</Link>
+              <button type="button" className="momentum-action lime" onClick={() => focus.start('work', priority.task)}><IconArrowRight size={18} /> Start focus</button>
               <button className="momentum-action priority-done" type="button" onClick={() => { void mark(priority.task, true) }}><IconCheck size={18} /> Mark done</button>
             </> : <button type="button" className="momentum-action lime" onClick={() => capture('task', day)}><IconPlus size={18} /> Add task</button>}
           </div>
         </section>
         <section className="momentum-card today-summary" aria-label="Daily review">
           <div><span>Tasks</span><strong>{agenda.tasks.filter(({ task }) => task.done).length} of {agenda.tasks.length}</strong></div>
-          <div><span>Program</span><Link to={`/program?date=${day}`}>Today’s plan</Link></div>
+          <div><span>Study</span><Link to="/study">{Math.floor(snap.focus.filter((session) => session.mode === 'work' && session.activity_date === day).reduce((sum, session) => sum + session.focused_seconds, 0) / 60)} min</Link></div>
           <div><span>Review</span><Link to="/stats">This week</Link></div>
         </section>
         <section className="today-complete">
