@@ -9,7 +9,7 @@ import { calendarEvent, eventTime } from '../../data/calendar'
 import type { CalendarEvent, Task } from '../../data/types'
 import { humanDate, localInput, validDay } from '../../lib/dates'
 
-function TaskEditor({ task, event, close }: { task: Task; event?: CalendarEvent; close: () => void }) {
+export function TaskEditor({ task, event, close }: { task: Task; event?: CalendarEvent; close: () => void }) {
   const { execute, removeTask } = useData()
   const [title, setTitle] = useState(task.title)
   const [notes, setNotes] = useState(task.notes ?? '')
@@ -18,6 +18,7 @@ function TaskEditor({ task, event, close }: { task: Task; event?: CalendarEvent;
   const [start, setStart] = useState(event ? eventTime(event) : '')
   const [end, setEnd] = useState(event ? localInput(event.end_at).slice(11) : '')
   const [tag, setTag] = useState(task.tag_id)
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   return <Sheet open onClose={() => { if (!pending) close() }} title="Edit task">
@@ -49,7 +50,13 @@ function TaskEditor({ task, event, close }: { task: Task; event?: CalendarEvent;
       <AttachmentStrip parentType="task" parentId={task.id} />
       {error && <p role="alert">{error}</p>}
       <button className="momentum-action" type="submit" disabled={pending}>{pending ? 'Saving…' : 'Save changes'}</button>
-      <button className="btn danger" type="button" disabled={pending} onClick={() => { removeTask(task); close() }}>Delete task</button>
+      {confirmDelete ? <div className="stack">
+        <p role="alert">Delete this task and its attachments? This cannot be undone.</p>
+        <div className="momentum-actions">
+          <button className="btn" type="button" onClick={() => setConfirmDelete(false)}>Keep task</button>
+          <button className="btn danger" type="button" disabled={pending} onClick={() => { removeTask(task); close() }}>Confirm deletion</button>
+        </div>
+      </div> : <button className="btn danger" type="button" disabled={pending} onClick={() => setConfirmDelete(true)}>Delete task</button>}
     </form>
   </Sheet>
 }

@@ -272,6 +272,11 @@
   text-transform: uppercase; font-size: clamp(2.35rem, 11vw, 3.4375rem);
   line-height: 1; letter-spacing: -.025em; overflow-wrap: anywhere;
 }
+.priority-title {
+  display: block; max-width: 100%; min-height: 44px; text-align: start;
+  text-transform: inherit; letter-spacing: inherit; overflow-wrap: anywhere;
+}
+.priority-title:hover, .priority-title:focus-visible { text-decoration: underline; text-decoration-thickness: .06em; }
 .momentum-priority .momentum-mark {
   position: absolute; right: 14px; top: 38px; z-index: -1;
   width: 90px; height: 90px; background: var(--lime);

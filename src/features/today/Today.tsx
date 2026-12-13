@@ -9,7 +9,7 @@ import { useNow } from '../../lib/useNow'
 import { useCapture } from '../capture/capture-context'
 import { useFocus } from '../focus/focus-context'
 import { ReflectionCard } from '../home/Home'
-import { TaskRow } from '../tasks/TaskRow'
+import { TaskEditor, TaskRow } from '../tasks/TaskRow'
 import { useTaskCompletion } from '../tasks/useTaskCompletion'
 
 const PHASES = ['Morning', 'Day', 'Evening'] as const
@@ -27,6 +27,7 @@ export function Today() {
   const night = snap.sleep.find((entry) => entry.wake_date === day)
   const pending = agenda.tasks.filter(({ task }) => !task.done)
   const priority = pending[0]
+  const [editing, setEditing] = useState<(typeof pending)[number] | null>(null)
   const completed = snap.tasks.filter((task) => completedOn(task, day, (instant) => dayInZone(instant, deviceZone())))
   const title = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
   return <div className="momentum-page">
@@ -38,11 +39,14 @@ export function Today() {
       <strong>{durationLabel(sleepMinutes(night)!)} sleep{night.source === 'alarm' ? ' estimate' : ''}</strong>
       <Link to={`/sleep?date=${day}`}>Edit sleep times</Link>
     </section>}
+    {editing && <TaskEditor task={editing.task} event={snap.events.find((event) => event.task_id === editing.task.id)}
+      close={() => setEditing(null)} />}
     <div className="momentum-today">
       <div className="momentum-today-main">
         <section className="momentum-priority">
           <p className="momentum-kicker">Current priority</p>
-          <h2>{priority?.task.title ?? 'Plan your day'}</h2>
+          <h2>{priority ? <button type="button" className="priority-title" aria-label={`Edit ${priority.task.title}`}
+            onClick={() => setEditing(priority)}>{priority.task.title}</button> : 'Plan your day'}</h2>
           {priority?.event && <p className="priority-context">Scheduled for {eventTime(priority.event)}</p>}
           <span className="momentum-mark" aria-hidden="true" />
           <div className="momentum-actions">
