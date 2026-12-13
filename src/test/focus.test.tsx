@@ -37,3 +37,21 @@ it('restores the same paused timer after reload and saves it once from Study', a
   expect(localStorage.getItem('sb.focus.local')).toBeNull()
   expect(await screen.findAllByText(/Focus · .* sec/)).toHaveLength(1)
 })
+
+it('closes stale end controls when a timer is minimized or removed in a second tab', async () => {
+  localStorage.clear()
+  window.location.hash = '#/study'
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Start 25-minute focus' }))
+  fireEvent.click(await screen.findByText('End session'))
+  fireEvent.click(screen.getByText('Minimize'))
+  fireEvent.click(screen.getByText('Restore'))
+  expect(screen.queryByText('Discard session')).toBeNull()
+  fireEvent.click(screen.getByText('End session'))
+  const key = 'sb.focus.local'
+  localStorage.removeItem(key)
+  act(() => { window.dispatchEvent(new StorageEvent('storage', { key, newValue: null })) })
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.queryByText('Restore')).toBeNull()
+  expect(document.body.classList.contains('no-scroll')).toBe(false)
+})

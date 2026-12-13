@@ -51,6 +51,9 @@ export function FocusProvider({ children }: { children: ReactNode }) {
 
   const finish = useCallback(async (current: ActiveFocus, outcome: 'complete' | 'early') => {
     if (saving.current === current.id) return
+    const latest = readTimer(key)
+    if (latest?.id !== current.id) return
+    current = latest
     const recorded = current.result ?? focusResult(current, Date.now(), outcome)
     const result = {
       ...recorded,
@@ -73,10 +76,17 @@ export function FocusProvider({ children }: { children: ReactNode }) {
   }, [execute, key, persist, snap.subjects, snap.tasks, toast])
 
   useEffect(() => {
-    const sync = (event: StorageEvent) => { if (event.key === key) setTimer(readTimer(key)) }
+    const sync = (event: StorageEvent) => {
+      if (event.key !== key && event.key !== null) return
+      const stored = readTimer(key)
+      setTimer(stored)
+      setConfirmEnd(false)
+      setError('')
+      if (!stored || stored.id !== timer?.id) setExpanded(false)
+    }
     window.addEventListener('storage', sync)
     return () => window.removeEventListener('storage', sync)
-  }, [key])
+  }, [key, timer?.id])
 
   useEffect(() => {
     if (!timer || timer.deadline === null || timer.result) return
@@ -135,6 +145,11 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     } else setExpanded(true)
   }, [key, persist, toast, zone])
 
+  function minimize() {
+    setConfirmEnd(false)
+    setExpanded(false)
+  }
+
   function toggle() {
     const current = readTimer(key)
     if (!current || current.result) return
@@ -149,19 +164,25 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     {timer && !expanded && <button className="focus-dock" type="button" onClick={() => setExpanded(true)}>
       <span>{timer.result ? 'Save pending' : timer.title}</span><Clock timer={timer} /><span>Restore</span>
     </button>}
-    {expanded && <Sheet open onClose={() => setExpanded(false)} title={timer?.mode === 'break' ? 'Break timer' : 'Focus timer'}>
+    {expanded && <Sheet open onClose={minimize} title={timer?.mode === 'break' ? 'Break timer' : 'Focus timer'}>
       <div className="focus-panel stack">
         {timer && <>
           <h2 className="momentum-heading">{timer.title}</h2><Clock timer={timer} />
           {timer.result ? <button type="button" className="momentum-action lime" onClick={() => { void finish(timer, timer.result!.outcome) }}>Retry save</button>
             : <div className="momentum-actions">
               <button type="button" className="momentum-action lime" onClick={toggle}>{timer.deadline === null ? 'Resume' : 'Pause'}</button>
-              <button type="button" className="momentum-action secondary" onClick={() => setExpanded(false)}>Minimize</button>
+              <button type="button" className="momentum-action secondary" onClick={minimize}>Minimize</button>
               <button type="button" className="btn" onClick={() => setConfirmEnd(true)}>End session</button>
             </div>}
           {confirmEnd && !timer.result && <div className="momentum-actions">
             <button type="button" className="momentum-action" onClick={() => { void finish(timer, 'early') }}>Save elapsed time</button>
             <button type="button" className="btn" onClick={() => {
+              const stored = readTimer(key)
+              if (stored?.id !== timer.id || stored.result) {
+                setTimer(stored)
+                minimize()
+                return
+              }
               if (persist(null)) { setExpanded(false); setConfirmEnd(false); toast('Session discarded') }
             }}>Discard session</button>
           </div>}
