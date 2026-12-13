@@ -138,3 +138,18 @@ it('filters sports and sleep history to the dates contributing to the report', a
   fireEvent.click(screen.getByText('Clear filter'))
   expect(await screen.findByText('5 h 0 min · Manual')).toBeTruthy()
 })
+
+it('groups a large legacy history by report zone while preserving stored days and missing sleep', () => {
+  const tasks = Array.from({ length: 1051 }, (_, index) => ({
+    ...task, id: String(index), done: true, done_at: '2026-12-11T00:15:00Z',
+  }))
+  const snapshot = {
+    ...emptySnapshot(), tasks: [...tasks, { ...tasks[0], id: 'routine', routine_id: 'walk', completion_date: date }],
+    focus: [work, { ...work, mode: 'break' as const }], sleep: [night('one', date, '01')],
+  }
+  const local = activityBreakdown(snapshot, '2026-12-01', '2027-01-01', 'America/New_York')
+  expect(local.byDay.size).toBe(31)
+  expect(local.byDay.get('2026-12-10')).toMatchObject({ tasks: 1051, sleep: null })
+  expect(local.byDay.get(date)).toEqual({ tasks: 0, routines: 1, study: 25, sports: 0, sleep: 7 })
+  expect(activityBreakdown(snapshot, date, '2026-12-12', 'UTC').byDay.get(date)?.tasks).toBe(1051)
+})

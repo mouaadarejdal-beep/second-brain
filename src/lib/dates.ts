@@ -76,10 +76,16 @@ export function deviceZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone
 }
 
+// A report may convert thousands of legacy timestamps in the same zone.
+let dayFormatter: { zone: string; format: Intl.DateTimeFormat } | undefined
+
 export function dayInZone(instant: string | Date, zone: string): string {
-  const parts = new Intl.DateTimeFormat('en', {
-    timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit',
-  }).formatToParts(new Date(instant))
+  if (dayFormatter?.zone !== zone) {
+    dayFormatter = { zone, format: new Intl.DateTimeFormat('en', {
+      timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit',
+    }) }
+  }
+  const parts = dayFormatter.format.formatToParts(new Date(instant))
   const get = (type: string) => parts.find((part) => part.type === type)?.value
   return `${get('year')}-${get('month')}-${get('day')}`
 }

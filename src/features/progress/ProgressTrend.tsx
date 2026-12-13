@@ -1,26 +1,20 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { addDays, humanDate } from '../../lib/dates'
-import { activityBreakdown, CATEGORIES, LABELS, UNITS } from '../../data/progress'
+import { humanDate } from '../../lib/dates'
+import { type activityBreakdown, CATEGORIES, LABELS, UNITS } from '../../data/progress'
 import { durationLabel } from '../../data/sleep'
-import type { ProgressCategory, Snapshot } from '../../data/types'
+import type { ProgressCategory } from '../../data/types'
 
-function valueOf(result: ReturnType<typeof activityBreakdown>, category: ProgressCategory): number | null {
-  switch (category) {
-    case 'tasks': return result.tasks.length - result.routines
-    case 'routines': return result.routines
-    case 'study': return result.minutes
-    case 'sports': return result.sports.length
-    case 'sleep': return result.averageSleep === null ? null : result.averageSleep / 60
-  }
-}
+type Breakdown = ReturnType<typeof activityBreakdown>
 
-export function ProgressTrend({ snapshot, dates, priorDates, zone }: {
-  snapshot: Snapshot; dates: string[]; priorDates: string[]; zone: string
-}) {
+export function ProgressTrend({ results, previous }: { results: Breakdown; previous: Breakdown }) {
   const [category, setCategory] = useState<ProgressCategory>('tasks')
-  const daily = (day: string) => valueOf(activityBreakdown(snapshot, day, addDays(day, 1), zone), category)
-  const rows = dates.map((date, index) => ({ date, current: daily(date), prior: priorDates[index] ? daily(priorDates[index]) : null }))
+  const priorDates = previous.dates
+  const rows = results.dates.map((date, index) => ({
+    date,
+    current: results.byDay.get(date)?.[category] ?? null,
+    prior: previous.byDay.get(priorDates[index])?.[category] ?? null,
+  }))
   const max = Math.max(1, ...rows.flatMap((row) => [row.current ?? 0, row.prior ?? 0]))
   const describe = (value: number | null) => value === null ? 'Missing'
     : category === 'sleep' ? durationLabel(value * 60) : `${Number(value.toFixed(1))} ${UNITS[category]}`

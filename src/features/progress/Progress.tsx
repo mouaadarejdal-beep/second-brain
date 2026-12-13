@@ -69,6 +69,6 @@ export function Progress() {
       </section>
       <DailyScore date={day} preferences={prefs} />
     </div>
-    <ProgressTrend snapshot={snap} dates={results.dates} priorDates={prior.dates} zone={prefs.report_zone} />
+    <ProgressTrend results={results} previous={prior} />
   </div>
 }

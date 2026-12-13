@@ -71,17 +71,39 @@ export function periodRange(period: Period, date: string) {
 }
 
 export function activityBreakdown(snapshot: Snapshot, start: string, end: string, zone: string) {
-  const contains = (day: string) => day >= start && day < end
-  const tasks = snapshot.tasks.filter((task) => task.done &&
-    contains(task.completion_date ?? (task.done_at ? dayInZone(task.done_at, zone) : task.scheduled_date)))
-  const focus = snapshot.focus.filter((session) => session.mode === 'work' && contains(session.activity_date))
-  const sports = snapshot.sports.filter((session) => contains(session.sport_date))
-  const sleep = snapshot.sleep.filter((night) => night.wake_date && night.wake_at && contains(night.wake_date))
-  const dates: string[] = []
-  for (let day = start; day < end; day = addDays(day, 1)) dates.push(day)
-  const nights = sleep.map((night) => sleepMinutes(night)!)
+  // Build the chart alongside the totals, without rescanning the workspace for every bar.
+  const byDay = new Map<string, Record<Exclude<ProgressCategory, 'sleep'>, number> & { sleep: number | null }>()
+  for (let day = start; day < end; day = addDays(day, 1)) {
+    byDay.set(day, { tasks: 0, routines: 0, study: 0, sports: 0, sleep: null })
+  }
+  const tasks = snapshot.tasks.filter((task) => {
+    if (!task.done) return false
+    const day = task.completion_date ?? (task.done_at ? dayInZone(task.done_at, zone) : task.scheduled_date)
+    const row = byDay.get(day)
+    if (!row) return false
+    const category = task.routine_id ? 'routines' : 'tasks'
+    row[category]++
+    return true
+  })
+  const focus = snapshot.focus.filter((session) => session.mode === 'work' && byDay.has(session.activity_date))
+  const sports = snapshot.sports.filter((session) => byDay.has(session.sport_date))
+  const sleep = snapshot.sleep.filter((night) => night.wake_date && night.wake_at && byDay.has(night.wake_date))
+  const dates = [...byDay.keys()]
+  for (const session of focus) {
+    const row = byDay.get(session.activity_date)!
+    row.study += session.focused_seconds / 60
+  }
+  for (const session of sports) {
+    const row = byDay.get(session.sport_date)!
+    row.sports++
+  }
+  const nights = sleep.map((night) => {
+    const minutes = sleepMinutes(night)!
+    byDay.get(night.wake_date!)!.sleep = minutes / 60
+    return minutes
+  })
   return {
-    tasks, focus, sports, sleep, dates,
+    tasks, focus, sports, sleep, dates, byDay,
     routines: tasks.filter((task) => task.routine_id).length,
     minutes: focus.reduce((sum, session) => sum + session.focused_seconds, 0) / 60,
     sportMinutes: sports.filter((session) => session.duration_minutes !== null).reduce((sum, session) => sum + session.duration_minutes!, 0),
