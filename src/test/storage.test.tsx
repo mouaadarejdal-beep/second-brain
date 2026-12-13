@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react'
-import { beforeEach, expect, it } from 'vitest'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { beforeEach, expect, it, vi } from 'vitest'
 import App from '../app/App'
 import { readLegacySnapshot } from '../data/local'
 
@@ -23,4 +23,19 @@ it('offers recovery and leaves a corrupt legacy snapshot intact', async () => {
   expect(await screen.findByText(/original data is still on this device/i)).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
   expect(localStorage.getItem('sb.data.v1')).toBe('{"tasks": [')
+})
+
+it('reaches recovery when browser storage is blocked before theme initialization, then retries', async () => {
+  window.location.hash = '#/'
+  const blocked = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    throw new DOMException('Device storage blocked', 'SecurityError')
+  })
+  try {
+    render(<App />)
+    expect(await screen.findByText(/Device storage blocked/)).toBeTruthy()
+  } finally {
+    blocked.mockRestore()
+  }
+  fireEvent.click(screen.getByText('Try again'))
+  expect(await screen.findByText('Plan your day')).toBeTruthy()
 })

@@ -10,8 +10,13 @@ function systemDark(): boolean {
 }
 
 function readPref(): ThemePref {
-  const raw = localStorage.getItem(STORE_KEY)
-  return raw === 'light' || raw === 'dark' ? raw : 'system'
+  try {
+    const raw = localStorage.getItem(STORE_KEY)
+    return raw === 'light' || raw === 'dark' ? raw : 'system'
+  } catch {
+    // Let the workspace recovery screen render even when storage is blocked.
+    return 'system'
+  }
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
@@ -38,7 +43,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       resolved,
       setPref(p: ThemePref) {
         setPrefState(p)
-        localStorage.setItem(STORE_KEY, p)
+        try { localStorage.setItem(STORE_KEY, p) } catch { /* Keep the theme for this session. */ }
       },
     }),
     [pref, resolved],
