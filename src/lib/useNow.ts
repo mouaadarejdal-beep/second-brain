@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 
 /** Current time, re-rendering every `ms` — keeps "today" and the 8pm gate live. */
-export function useNow(ms: number): Date {
-  const [now, setNow] = useState(() => new Date())
+export function useNow(ms: number | null): Date {
+  const [, setNow] = useState(() => Date.now())
   useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), ms)
+    if (ms === null) return
+    const t = setInterval(() => setNow(Date.now()), ms)
     return () => clearInterval(t)
   }, [ms])
-  return now
+  return new Date()
 }

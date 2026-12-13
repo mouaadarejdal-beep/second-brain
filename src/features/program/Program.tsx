@@ -1,3 +1,4 @@
+import { useContentTransition } from '../../lib/use-content-transition'
 import { useState } from 'react'
 import type { CalendarEvent } from '../../data/types'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -115,6 +116,8 @@ export function Program() {
   const proposed = query.get('date')
   const day = validDay(proposed) ? proposed : todayKey()
   const mode = VIEWS.find((value) => value.toLowerCase() === query.get('view')) ?? 'Week'
+  const calendar = useContentTransition<HTMLElement>(mode, 240)
+  const details = useContentTransition<HTMLElement>(day, 240)
   const { year, month } = monthOf(day)
   const start = weekStart(day)
   const week = Array.from({ length: 7 }, (_, index) => addDays(start, index))
@@ -157,7 +160,7 @@ export function Program() {
       </div>
     </div>
     <div className="momentum-split program-layout">
-      <section className="momentum-card program-calendar" aria-label={`${mode} calendar`}>
+      <section ref={calendar} className="momentum-card program-calendar" aria-label={`${mode} calendar`}>
         {mode === 'Week' && <WeekCalendar week={week} day={day} select={select} />}
         {mode === 'Month' && <MonthGrid year={year} month={month} renderDay={(key) => {
           const total = count(key)
@@ -172,7 +175,7 @@ export function Program() {
           </button>
         ))}</div>}
       </section>
-      <section className="momentum-card program-detail" aria-label="Selected day">
+      <section ref={details} className="momentum-card program-detail" aria-label="Selected day">
         <h2 className="momentum-heading">{humanDate(day)}</h2>
         {agenda.tasks.length || agenda.independent.length ? <ul className="momentum-task-list">
           {agenda.tasks.map(({ task, event }) => <TaskRow key={task.id} task={task} event={event} />)}
@@ -184,8 +187,8 @@ export function Program() {
           </li>)}
         </ul> : <p className="muted">Nothing planned for this day.</p>}
         <div className="momentum-actions">
-          <button type="button" className="momentum-action" onClick={() => capture('task', day)}><IconPlus size={18} /> Add to day</button>
-          <button type="button" className="momentum-action secondary" onClick={() => capture('note', day)}>Add note</button>
+          <button type="button" className="momentum-action" onClick={(event) => capture('task', day, undefined, event.currentTarget)}><IconPlus size={18} /> Add to day</button>
+          <button type="button" className="momentum-action secondary" onClick={(event) => capture('note', day, undefined, event.currentTarget)}>Add note</button>
           <button type="button" className="btn" onClick={() => setEditing('new')}>Time block</button>
         </div>
         {outcomes.length > 0 && <section className="stack"><h3 className="momentum-heading">Completed that day</h3>

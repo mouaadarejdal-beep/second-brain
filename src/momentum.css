@@ -213,6 +213,8 @@
   }
   .momentum-rail .momentum-brand { margin: 0 5px 18px; }
   .momentum-rail-nav { padding-top: 16px; border-top: 1px solid var(--line); }
+  .momentum-rail-secondary { margin-top: 12px; padding-top: 10px; }
+  .momentum-rail-secondary .momentum-nav-item { min-height: 36px; color: var(--muted); font-size: .875rem; }
   .momentum-rail-nav .momentum-nav-item[aria-current='page'] {
     background: var(--tint);
     box-shadow: inset 3px 0 var(--accent);
@@ -344,8 +346,6 @@
 .notes-layout .momentum-task-title[aria-pressed='true'] { background: var(--tint); color: var(--accent); }
 .note-reading .momentum-actions { justify-content: space-between; }
 
-.study-file { border-top: 1px solid var(--line); display: grid; gap: 8px; padding-block: 12px; }
-.study-file > small { color: var(--muted); overflow-wrap: anywhere; }
 
 .focus-dock {
   position: fixed; right: 16px; bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 10px); z-index: 45;

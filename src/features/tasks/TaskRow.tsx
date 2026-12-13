@@ -73,7 +73,7 @@ export function TaskRow({ task, event }: { task: Task; event?: CalendarEvent }) 
     <button type="button" className="momentum-check" role="checkbox" aria-checked={task.done}
       aria-label={task.title} onClick={() => { void toggle(task) }}><span>{task.done && <IconCheck size={14} />}</span></button>
     {(event ?? block) && <time className="momentum-time">{eventTime((event ?? block)!)}</time>}
-    <button type="button" className="momentum-task-title" aria-label={`Edit ${task.title}`} onClick={() => setEditing(true)}>
+    <button type="button" className="momentum-task-title" data-today-task={task.id} aria-label={`Edit ${task.title}`} onClick={() => setEditing(true)}>
       <strong>{task.title}</strong>
       <small>{context || humanDate(task.scheduled_date)}</small>
     </button>

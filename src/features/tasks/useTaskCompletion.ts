@@ -3,7 +3,7 @@ import { useData } from '../../data/data-context'
 import type { Task } from '../../data/types'
 import { dayInZone, deviceZone } from '../../lib/dates'
 
-export function useTaskCompletion() {
+export function useTaskCompletion(onUndo?: (taskId: string) => void) {
   const { execute, snap } = useData()
   const toast = useToast()
   return async (task: Task, done = !task.done) => {
@@ -15,7 +15,10 @@ export function useTaskCompletion() {
       if (done) {
         const undo = () => {
           void execute({ kind: 'completion', id, done: false, at, date, expectedAt: at })
-            .then(() => toast('Task restored'))
+            .then(() => {
+              onUndo?.(id)
+              toast('Task restored')
+            })
             .catch(() => toast('Couldn’t undo the completion', { label: 'Retry', run: undo }))
         }
         toast('Task completed', { label: 'Undo', run: undo })

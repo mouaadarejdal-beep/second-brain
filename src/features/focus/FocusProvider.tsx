@@ -1,15 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { useLocation } from 'react-router-dom'
 import { Sheet } from '../../components/ui'
 import { useToast } from '../../components/toast-context'
 import { useData } from '../../data/data-context'
-import { focusResult, pauseFocus, remainingFocus } from '../../data/focus'
+import { focusResult, pauseFocus } from '../../data/focus'
 import type { ActiveFocus } from '../../data/focus'
 import type { Task } from '../../data/types'
 import { deviceZone } from '../../lib/dates'
 import { uid } from '../../lib/ids'
-import { useNow } from '../../lib/useNow'
-import { FocusContext } from './focus-context'
+import { FocusClock } from './FocusClock'
+import { FOCUS_MINUTES, FocusContext } from './focus-context'
 
 function readTimer(key: string): ActiveFocus | null {
   try {
@@ -18,22 +19,21 @@ function readTimer(key: string): ActiveFocus | null {
   } catch { return null }
 }
 
-function Clock({ timer }: { timer: ActiveFocus }) {
-  const now = useNow(250)
-  const seconds = Math.ceil(remainingFocus(timer, now.valueOf()) / 1000)
-  return <span className="focus-digits" aria-label="Time remaining">
-    {String(Math.floor(seconds / 60)).padStart(2, '0')}:{String(seconds % 60).padStart(2, '0')}
-  </span>
-}
-
 export function FocusProvider({ children }: { children: ReactNode }) {
   const { owner, execute, snap } = useData()
+  const { pathname } = useLocation()
   const key = `sb.focus.${owner}`
   const [timer, setTimer] = useState(() => readTimer(key))
-  const [expanded, setExpanded] = useState(false)
+  const [expandedRoute, setExpandedRoute] = useState<string | null>(null)
+  const [restoring, setRestoring] = useState(false)
   const [confirmEnd, setConfirmEnd] = useState(false)
   const [error, setError] = useState('')
   const saving = useRef<string | null>(null)
+  const dock = useRef<HTMLButtonElement>(null)
+  const inline = useRef<HTMLDivElement>(null)
+  const focusDock = useRef(false)
+  const expanded = expandedRoute === pathname
+  const expandedToday = expanded && pathname === '/' && timer !== null
   const toast = useToast()
   const zone = snap.preferences[0]?.report_zone ?? deviceZone()
 
@@ -66,7 +66,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     try {
       await execute({ kind: 'insertOnce', table: 'focus', row: result })
       if (readTimer(key)?.id === current.id) persist(null)
-      setExpanded(false)
+      setExpandedRoute(null)
       setConfirmEnd(false)
       setError('')
       toast(result.mode === 'work' ? 'Focus session saved' : 'Break saved')
@@ -82,11 +82,26 @@ export function FocusProvider({ children }: { children: ReactNode }) {
       setTimer(stored)
       setConfirmEnd(false)
       setError('')
-      if (!stored || stored.id !== timer?.id) setExpanded(false)
+      if (!stored || stored.id !== timer?.id) setExpandedRoute(null)
     }
     window.addEventListener('storage', sync)
     return () => window.removeEventListener('storage', sync)
   }, [key, timer?.id])
+
+  useEffect(() => {
+    if (expandedRoute !== null && expandedRoute !== pathname) {
+      setExpandedRoute(null)
+      setConfirmEnd(false)
+    }
+  }, [expandedRoute, pathname])
+
+  useLayoutEffect(() => {
+    if (expandedToday) inline.current?.querySelector('button')?.focus({ preventScroll: true })
+    else if (!expanded && focusDock.current) {
+      focusDock.current = false
+      dock.current?.focus({ preventScroll: true })
+    }
+  }, [expanded, expandedToday])
 
   useEffect(() => {
     if (!timer || timer.deadline === null || timer.result) return
@@ -127,27 +142,30 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     const existing = readTimer(key)
     if (existing) {
       setTimer(existing)
-      setExpanded(true)
+      setRestoring(true)
+      setExpandedRoute(pathname)
       return
     }
     const now = Date.now()
-    const planned = (mode === 'work' ? 25 : 5) * 60_000
+    const planned = FOCUS_MINUTES[mode] * 60_000
     const value = {
       id: uid(), title: task?.title ?? (mode === 'work' ? 'Focus session' : 'Five-minute break'),
       taskId: task?.id ?? null, subjectId: subject ?? task?.study_subject_id ?? null,
       mode, start: now, planned, remaining: planned, deadline: now + planned, zone,
     }
     setError('')
+    setRestoring(false)
     if (persist(value)) {
       setConfirmEnd(false)
-      setExpanded(true)
+      setExpandedRoute(pathname)
       toast(mode === 'work' ? 'Focus started' : 'Break started')
-    } else setExpanded(true)
-  }, [key, persist, toast, zone])
+    } else setExpandedRoute(pathname)
+  }, [key, pathname, persist, toast, zone])
 
   function minimize() {
+    focusDock.current = true
     setConfirmEnd(false)
-    setExpanded(false)
+    setExpandedRoute(null)
   }
 
   function toggle() {
@@ -159,18 +177,14 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     if (persist(next)) toast(next.deadline === null ? 'Timer paused' : 'Timer resumed')
   }
 
-  return <FocusContext.Provider value={{ start }}>
-    {children}
-    {timer && !expanded && <button className="focus-dock" type="button" onClick={() => setExpanded(true)}>
-      <span>{timer.result ? 'Save pending' : timer.title}</span><Clock timer={timer} /><span>Restore</span>
-    </button>}
-    {expanded && <Sheet open onClose={minimize} title={timer?.mode === 'break' ? 'Break timer' : 'Focus timer'}>
-      <div className="focus-panel stack">
+  const controls = <>
         {timer && <>
-          <h2 className="momentum-heading">{timer.title}</h2><Clock timer={timer} />
+          <FocusClock timer={timer} />
           {timer.result ? <button type="button" className="momentum-action lime" onClick={() => { void finish(timer, timer.result!.outcome) }}>Retry save</button>
             : <div className="momentum-actions">
-              <button type="button" className="momentum-action lime" onClick={toggle}>{timer.deadline === null ? 'Resume' : 'Pause'}</button>
+              <button type="button" className="momentum-action lime focus-toggle" onClick={toggle}>
+                <span key={String(timer.deadline === null)}>{timer.deadline === null ? 'Resume' : 'Pause'}</span>
+              </button>
               <button type="button" className="momentum-action secondary" onClick={minimize}>Minimize</button>
               <button type="button" className="btn" onClick={() => setConfirmEnd(true)}>End session</button>
             </div>}
@@ -183,11 +197,34 @@ export function FocusProvider({ children }: { children: ReactNode }) {
                 minimize()
                 return
               }
-              if (persist(null)) { setExpanded(false); setConfirmEnd(false); toast('Session discarded') }
+              if (persist(null)) { setExpandedRoute(null); setConfirmEnd(false); toast('Session discarded') }
             }}>Discard session</button>
           </div>}
         </>}
         {error && <p role="alert">{error}</p>}
+  </>
+
+  const todayControls = pathname === '/' && timer ? <div ref={inline} className="today-focus-controls"
+    role="region" aria-label="Focus timer" inert={!expandedToday} aria-hidden={!expandedToday}
+    onKeyDown={(event) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation()
+        minimize()
+      }
+    }}>{controls}</div> : undefined
+
+  return <FocusContext.Provider value={{ start, timer, todayControls, todayExpanded: expandedToday, restoring }}>
+    {children}
+    {timer && !expanded && <button ref={dock} className="focus-dock" type="button" onClick={() => {
+      setRestoring(true)
+      setExpandedRoute(pathname)
+    }}>
+      <span>{timer.result ? 'Save pending' : timer.title}</span><FocusClock timer={timer} /><span>Restore</span>
+    </button>}
+    {expanded && !expandedToday && <Sheet open onClose={minimize} title={timer?.mode === 'break' ? 'Break timer' : 'Focus timer'}>
+      <div className="focus-panel stack">
+        {timer && <h2 className="momentum-heading">{timer.title}</h2>}
+        {controls}
       </div>
     </Sheet>}
   </FocusContext.Provider>

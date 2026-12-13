@@ -1,0 +1,211 @@
+/* Expressive Momentum transition timings from the interaction handoff. */
+:root {
+  --motion-route: 160ms;
+  --motion-detail: 180ms;
+  --motion-capture: 300ms;
+  --motion-capture-type: 170ms;
+  --motion-calendar: 240ms;
+  --motion-progress: 200ms;
+  --motion-focus-expand: 400ms;
+  --motion-focus-toggle: 180ms;
+  --motion-focus-dock: 310ms;
+  --motion-task: 320ms;
+}
+
+dialog.sheet-backdrop {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  overflow: hidden;
+  background: transparent;
+  color: inherit;
+  animation: none;
+}
+
+dialog.sheet-backdrop:not([open]) { display: none; }
+dialog.sheet-backdrop::backdrop { background: transparent; }
+
+dialog.sheet-backdrop::before {
+  position: absolute;
+  inset: 0;
+  background: rgb(20 26 43 / 42%);
+  content: '';
+  pointer-events: none;
+  animation: interaction-reveal var(--motion-detail) var(--ease-out) both;
+}
+
+dialog.sheet-backdrop .sheet {
+  position: relative;
+  animation: interaction-reveal var(--motion-detail) var(--ease-out) both;
+}
+
+dialog.sheet-capture {
+  justify-content: center;
+  align-items: flex-end;
+  padding: 0;
+}
+
+dialog.sheet-capture::before { animation-duration: var(--motion-capture); }
+dialog.sheet-capture .sheet {
+  --capture-closed-position: translateY(100%);
+  width: 100%;
+  max-width: none;
+  height: min(446px, 100%);
+  max-height: none;
+  border-radius: 6px 29px 0 0;
+  padding: 16px 18px max(20px, env(safe-area-inset-bottom));
+  animation: capture-open var(--motion-capture) var(--ease-out) both;
+}
+
+dialog.sheet-capture[data-closing] .sheet {
+  animation-name: capture-close;
+  pointer-events: none;
+}
+
+dialog.sheet-capture[data-closing]::before { animation-name: interaction-hide; }
+.capture-fields { display: grid; gap: 8px; animation: interaction-reveal var(--motion-capture-type) var(--ease-out) both; }
+.sheet-capture .momentum-form { gap: 9px; }
+.sheet-capture .capture-fields textarea { min-height: 50px; }
+
+@supports (transition-behavior: allow-discrete) {
+  dialog.sheet-capture .sheet {
+    animation: none;
+    transform: none;
+    transition: transform var(--motion-capture) var(--ease-out);
+  }
+  dialog.sheet-capture::before {
+    animation: none;
+    opacity: 1;
+    transition: opacity var(--motion-capture) var(--ease-out);
+  }
+  dialog.sheet-capture[data-closing] .sheet { animation-name: none; transform: var(--capture-closed-position); }
+  dialog.sheet-capture[data-closing]::before { animation-name: none; opacity: 0; }
+  @starting-style {
+    dialog.sheet-capture .sheet { transform: var(--capture-closed-position); }
+    dialog.sheet-capture::before { opacity: 0; }
+  }
+}
+
+@media (min-width: 1152px) {
+  dialog.sheet-capture { justify-content: flex-end; align-items: stretch; }
+  dialog.sheet-capture .sheet {
+    --capture-closed-position: translateX(100%);
+    width: 468px;
+    height: 100%;
+    border-radius: 0;
+    padding: 24px;
+  }
+}
+
+@keyframes capture-open {
+  from { transform: var(--capture-closed-position); }
+  to { transform: none; }
+}
+
+@keyframes capture-close {
+  from { transform: none; }
+  to { transform: var(--capture-closed-position); }
+}
+
+@keyframes interaction-reveal { from { opacity: 0; } to { opacity: 1; } }
+@keyframes interaction-hide { from { opacity: 1; } to { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.sheet-backdrop::before,
+  dialog.sheet-backdrop .sheet,
+  .capture-fields { animation: none !important; transition: none !important; }
+}
+
+.today-focus-expansion {
+  --focus-expand-curve: var(--ease-out);
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--motion-focus-dock) var(--ease-out);
+}
+.today-focus-expansion > div { min-height: 0; overflow: clip; }
+.momentum-priority[data-focus-open='true'] .today-focus-expansion {
+  grid-template-rows: 1fr;
+  transition-duration: var(--motion-focus-expand);
+  transition-timing-function: var(--focus-expand-curve);
+}
+.momentum-priority[data-focus-restoring='true'] .today-focus-expansion {
+  transition-duration: var(--motion-focus-dock);
+  transition-timing-function: var(--focus-dock-curve, var(--ease-out));
+}
+.today-focus-controls { display: grid; gap: 8px; padding: 6px 2px 10px; }
+.today-focus-controls .focus-digits { font-size: clamp(2.625rem, 12vw, 4.5rem); line-height: 1.1; }
+.momentum-priority .today-focus-controls .momentum-actions { margin-top: 0; }
+.today-focus-controls .btn { color: inherit; border-color: #e0e5ff; }
+.focus-toggle { min-inline-size: 6rem; }
+.focus-toggle > span { animation: interaction-reveal var(--motion-focus-toggle) var(--ease-out) both; }
+.focus-dock {
+  animation: focus-dock-reveal var(--motion-focus-dock) var(--focus-dock-curve, var(--ease-out)) both;
+}
+@keyframes focus-dock-reveal { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+
+/* Sample the specified Gentle and Quick springs over their respective lengths. */
+@supports (transition-timing-function: linear(0, 1)) {
+  .today-focus-expansion { --focus-expand-curve: linear(0, .121, .35, .572, .745, .863, .935, .974, .993, .999, 1); }
+  :root { --focus-dock-curve: linear(0, .118, .341, .56, .732, .851, .925, .968, .989, .998, 1); }
+}
+
+.momentum-action, .momentum-capture, .momentum-nav-item {
+  transition: background-color 120ms var(--ease-out), color 120ms var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .today-focus-expansion, .focus-toggle > span, .focus-dock,
+  .momentum-action, .momentum-capture, .momentum-nav-item { animation: none !important; transition: none !important; }
+}
+
+.notes-back { display: none; }
+
+@media (max-width: 767px) {
+  .notes-layout[data-note-open='true'] .notes-list { display: none; }
+  .notes-back { display: inline-flex; }
+}
+
+@media (min-width: 768px) and (max-width: 1151px) {
+  .momentum-shell { display: grid; grid-template-columns: 76px minmax(0, 1fr); }
+  .momentum-rail {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    overflow: auto;
+    padding: 16px 7px;
+    background: var(--panel);
+    border-right: 1px solid var(--line);
+  }
+  .momentum-rail .momentum-brand { font-size: 0; justify-content: center; }
+  .momentum-rail-nav .momentum-nav-item {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-height: 44px;
+    padding: 3px;
+    font-size: .66rem;
+    text-align: center;
+  }
+  .momentum-rail-nav .momentum-nav-item[aria-current='page'] { background: var(--tint); }
+  .momentum-rail-secondary { border-top: 1px solid var(--line); padding-top: 10px; }
+  .momentum-workspace { margin-top: auto; }
+  .momentum-workspace .momentum-nav-item { flex-direction: column; gap: 2px; padding: 3px; width: 100%; font-size: .66rem; }
+  .momentum-workspace small { display: none; }
+  .momentum-tabs { display: none; }
+  .momentum-top { justify-content: flex-end; }
+  .momentum-top .momentum-brand { display: none; }
+  .momentum-content { padding-bottom: 60px; }
+  .focus-dock { bottom: 18px; }
+}
+
+.activity-chart-bars i { transition: height var(--motion-progress) var(--ease-out); }
+@media (prefers-reduced-motion: reduce) {
+  .activity-chart-bars i { transition: none !important; }
+}

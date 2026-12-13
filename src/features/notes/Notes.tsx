@@ -66,13 +66,13 @@ export function Notes() {
     <header className="momentum-page-header"><p className="momentum-kicker">{validDay(date) ? humanDate(date) : 'Your writing'}</p>
       <h1 className="momentum-title">Notes</h1></header>
     <div className="momentum-actions">
-      <button type="button" className="momentum-action" onClick={() => capture('note', validDay(date) ? date : undefined)}><IconPlus size={18} /> New note</button>
+      <button type="button" className="momentum-action" onClick={(event) => capture('note', validDay(date) ? date : undefined, undefined, event.currentTarget)}><IconPlus size={18} /> New note</button>
       <button type="button" className="momentum-action secondary" onClick={() => setOrganizing(true)}>Categories</button>
       <Link className="momentum-action secondary" to="/ideas">Ideas</Link>
       {validDay(date) && <Link className="btn" to="/notes">All dates</Link>}
     </div>
-    <div className="momentum-split notes-layout">
-      <section className="momentum-card stack" aria-label="Note list">
+    <div className="momentum-split notes-layout" data-note-open={Boolean(chosen)}>
+      <section className="momentum-card stack notes-list" aria-label="Note list">
         <div className="momentum-form momentum-fields">
           <label>Search notes<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
           <label>Category<select value={category} onChange={(event) => setCategory(event.target.value)}>
@@ -89,6 +89,11 @@ export function Notes() {
       </section>
       {chosen && <article className="momentum-card stack note-reading">
         <div className="momentum-actions">
+          <button type="button" className="btn notes-back" onClick={() => {
+            const next = new URLSearchParams(query)
+            next.delete('note')
+            setQuery(next)
+          }}>Back to notes</button>
           <p className="momentum-kicker">{humanDate(chosen.note_date)}</p>
           <button type="button" className="btn" onClick={() => setEditing(true)}>Edit note</button>
         </div>

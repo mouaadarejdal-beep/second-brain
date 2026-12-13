@@ -1,3 +1,4 @@
+import { useContentTransition } from '../../lib/use-content-transition'
 import type { ProgressCategory } from '../../data/types'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ProgressTrend } from './ProgressTrend'
@@ -19,6 +20,7 @@ export function Progress() {
   const proposed = query.get('date')
   const day = validDay(proposed) && proposed <= today ? proposed : today
   const period = PERIODS.find((item) => item.toLowerCase() === query.get('period')) ?? 'This week'
+  const metricsRegion = useContentTransition<HTMLDivElement>(period + day, 200)
   const range = periodRange(period, day)
   const results = activityBreakdown(snap, range.start, range.end, prefs.report_zone)
   const priorStart = addDays(range.start, -results.dates.length)
@@ -51,7 +53,7 @@ export function Progress() {
       <section className="momentum-card stack" aria-label="Activity breakdown">
         <h2 className="momentum-heading">Activity breakdown</h2>
         <p className="muted">Compared with {dateRangeLabel(priorStart, range.start)} · {prefs.report_zone}</p>
-        <div className="progress-metrics">{metrics.map(({ label, value, previous, units, link }) => (
+        <div ref={metricsRegion} className="progress-metrics">{metrics.map(({ label, value, previous, units, link }) => (
           <article key={label} className="progress-metric">
             <Link to={link}>{label}</Link>
             <strong>{value}{units && <small> {unitLabel(value, units)}</small>}</strong>

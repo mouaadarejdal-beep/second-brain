@@ -1,8 +1,10 @@
+import { useContentTransition } from '../../lib/use-content-transition'
 import { reviewSelection } from '../../data/progress'
 import { ReviewFilter } from '../progress/ReviewFilter'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { IconPlus } from '../../components/Icons'
+import { Sheet } from '../../components/ui'
 import { useData } from '../../data/data-context'
 import { addDays, dateKey, humanDate } from '../../lib/dates'
 import { useNow } from '../../lib/useNow'
@@ -17,8 +19,10 @@ export function Todo() {
   const capture = useCapture()
   const [query, setQuery] = useSearchParams()
   const filter = FILTERS.find((value) => value.toLowerCase() === query.get('filter')) ?? 'Today'
+  const taskList = useContentTransition<HTMLDivElement>(filter, 240)
   const today = dateKey(useNow(30_000))
   const [search, setSearch] = useState('')
+  const [editingRoutines, setEditingRoutines] = useState(false)
   const term = search.trim().toLowerCase()
   const tags = new Map(snap.tags.map((tag) => [tag.id, tag.name]))
   const review = filter === 'Done'
@@ -48,19 +52,27 @@ export function Todo() {
           <label>Search tasks<input type="search" value={search} placeholder="Title, notes or tag"
             onChange={(event) => setSearch(event.target.value)} /></label>
         </div>
-        {term && !tasks.length ? <p role="status" className="muted">No matching tasks in this view.</p> :
-          groups.map((group) => <div key={group.label}>
-          <h2 className="momentum-heading">{group.label}</h2>
-          {group.tasks.length ? <ul className="momentum-task-list">
-            {group.tasks.map((task) => <TaskRow key={task.id} task={task} />)}
-          </ul> : <p className="muted">{filter === 'Done' ? 'No completed tasks.' : filter === 'Upcoming' ? 'Nothing scheduled ahead.' : 'No tasks left today.'}</p>}
-        </div>)}
-        <div><button className="momentum-action" type="button" onClick={() => capture('task', filter === 'Upcoming' ? addDays(today, 1) : today)}><IconPlus size={18} /> Add task</button></div>
+        <div ref={taskList} className="stack">
+          {term && !tasks.length ? <p role="status" className="muted">No matching tasks in this view.</p> :
+            groups.map((group) => <div key={group.label}>
+              <h2 className="momentum-heading">{group.label}</h2>
+              {group.tasks.length ? <ul className="momentum-task-list">
+                {group.tasks.map((task) => <TaskRow key={task.id} task={task} />)}
+              </ul> : <p className="muted">{filter === 'Done' ? 'No completed tasks.' : filter === 'Upcoming' ? 'Nothing scheduled ahead.' : 'No tasks left today.'}</p>}
+            </div>)}
+        </div>
+        <div><button className="momentum-action" type="button" onClick={(event) => capture('task', filter === 'Upcoming' ? addDays(today, 1) : today, undefined, event.currentTarget)}><IconPlus size={18} /> Add task</button></div>
       </section>
-      <section className="momentum-card">
+      <section className="momentum-card stack">
         <h2 className="momentum-heading">Daily routines</h2>
-        <RoutineManager />
+        <div><button type="button" className="btn" onClick={(event) => {
+          event.currentTarget.focus({ preventScroll: true })
+          setEditingRoutines(true)
+        }}>Edit routines</button></div>
       </section>
     </div>
+    <Sheet open={editingRoutines} title="Daily routines" onClose={() => setEditingRoutines(false)}>
+      <RoutineManager />
+    </Sheet>
   </div>
 }

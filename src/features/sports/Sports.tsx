@@ -85,6 +85,8 @@ export function Sports() {
   const [day, setDay] = useState(validDay(sourceDate) ? sourceDate : todayKey())
   const [editing, setEditing] = useState<SportType | 'new' | null>(null)
   const [session, setSession] = useState<SportSession | null>(null)
+  const [latestLogId, setLatestLogId] = useState('')
+  const latestLog = snap.sports.find((item) => item.id === latestLogId)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const job = useRef<{ row: SportSession; type?: SportType } | null>(null)
@@ -97,6 +99,7 @@ export function Sports() {
     try {
       await execute({ kind: 'logSport', ...record })
       job.current = null
+      setLatestLogId(record.row.id)
       toast('Sport logged', { label: 'Undo', run: () => {
         void execute({ kind: 'remove', table: 'sports', id: record.row.id }).then(() => toast('Log removed'))
           .catch(() => toast('Couldn’t undo the log.'))
@@ -132,6 +135,7 @@ export function Sports() {
             className="momentum-action secondary" disabled={pending} onClick={() => logSport(sport)}>{ICONS[sport.icon_key]} {sport.name}</button>)}
           <button type="button" className="momentum-action" onClick={() => setEditing('new')}><IconPlus size={18} /> Add sport</button>
         </div>
+        {latestLog && <button type="button" className="btn" onClick={() => setSession(latestLog)}>Edit details</button>}
         {error && <div role="alert">{error} <button type="button" className="btn" onClick={() => { if (job.current) void saveLog(job.current) }}>Retry log</button></div>}
         {snap.sportTypes.length > 0 && <div className="momentum-actions">
           {snap.sportTypes.map((sport) => <button type="button" className="btn" key={sport.id} onClick={() => setEditing(sport)}>
