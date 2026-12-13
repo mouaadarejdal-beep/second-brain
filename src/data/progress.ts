@@ -1,4 +1,4 @@
-import { addDays, dayInZone, deviceZone, parseKey, weekStart } from '../lib/dates'
+import { addDays, dayInZone, deviceZone, parseKey, validDay, weekStart } from '../lib/dates'
 import { completedOn } from './calendar'
 import { sleepMinutes } from './sleep'
 import type { Goal, Preferences, ProgressCategory, Snapshot } from './types'
@@ -94,4 +94,17 @@ export function dateRangeLabel(start: string, end: string) {
   const format = (date: string) => parseKey(date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
   const last = addDays(end, -1)
   return start === last ? format(start) : `${format(start)} – ${format(last)}`
+}
+
+// Carry the original report selection so Back and copied links resolve to the same records.
+export function reviewSelection(query: URLSearchParams, snap: Snapshot, category: ProgressCategory) {
+  const day = query.get('reviewDate')
+  const period = PERIODS.find((value) => value.toLowerCase() === query.get('period'))
+  if (!period || !validDay(day) || query.get('review') !== category) return null
+  const { start, end } = periodRange(period, day)
+  return {
+    category, label: dateRangeLabel(start, end),
+    back: `/progress?${new URLSearchParams({ date: day, period: period.toLowerCase() })}`,
+    records: activityBreakdown(snap, start, end, snap.preferences[0]?.report_zone ?? deviceZone()),
+  }
 }

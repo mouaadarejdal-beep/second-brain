@@ -80,3 +80,61 @@ it('links chart dates to Program and exposes missing sleep in the values view', 
   fireEvent.click(screen.getByText('Chart values'))
   expect(screen.getByRole('columnheader', { name: 'Prior period' })).toBeTruthy()
 })
+
+it('opens only the tasks or routines counted in the selected period and returns to that review', async () => {
+  localStorage.clear()
+  localStorage.setItem('sb.data.v1', JSON.stringify({ tasks: [
+    { ...task, title: 'Late delivery', scheduled_date: '2026-11-30', completion_date: date, done: true },
+    { ...task, title: 'Other day', id: 'other', completion_date: '2026-12-10', done: true },
+    { ...task, title: 'Walk', id: 'walk', routine_id: 'routine', completion_date: date, done: true },
+  ] }))
+  window.location.hash = `#/progress?period=day&date=${date}`
+  render(<App />)
+  const tasks = await screen.findByRole('link', { name: 'Completed tasks' })
+  expect(tasks.closest('article')?.querySelector('strong')?.textContent).toBe('1 task')
+  fireEvent.click(tasks)
+  expect(await screen.findByRole('checkbox', { name: 'Late delivery' })).toBeTruthy()
+  expect(screen.getAllByRole('checkbox')).toHaveLength(1)
+  fireEvent.click(screen.getByText('Back to Progress'))
+  fireEvent.click(await screen.findByRole('link', { name: 'Completed routines' }))
+  expect(await screen.findByRole('checkbox', { name: 'Walk' })).toBeTruthy()
+  expect(screen.getAllByRole('checkbox')).toHaveLength(1)
+  fireEvent.click(screen.getByText('Clear filter'))
+  expect(await screen.findByRole('checkbox', { name: 'Other day' })).toBeTruthy()
+  expect(screen.getAllByRole('checkbox')).toHaveLength(3)
+})
+
+it('opens the selected focus history without breaks or unrelated dates', async () => {
+  localStorage.clear()
+  localStorage.setItem('sb.data.v1', JSON.stringify({ focus: [
+    work, { ...work, id: 'rest', mode: 'break' }, { ...work, id: 'earlier', activity_date: '2026-12-08' },
+  ] }))
+  window.location.hash = `#/progress?period=day&date=${date}`
+  render(<App />)
+  fireEvent.click(await screen.findByRole('link', { name: 'Focused time' }))
+  expect(await screen.findAllByText('Focus · 25 min 0 sec')).toHaveLength(1)
+  expect(screen.queryByText(/Break ·/)).toBeNull()
+  fireEvent.click(screen.getByText('Clear filter'))
+  expect(await screen.findByText(/Break ·/)).toBeTruthy()
+  expect(screen.getAllByText('Focus · 25 min 0 sec')).toHaveLength(2)
+})
+
+it('filters sports and sleep history to the dates contributing to the report', async () => {
+  localStorage.clear()
+  const sport = { id: 'one', sport_type_id: 'sport', sport_date: date, notes: 'Evening run', duration_minutes: 20, created_at: '' }
+  localStorage.setItem('sb.data.v1', JSON.stringify({
+    sleep: [night('one', date, '01'), night('two', '2026-12-10', '03')],
+    sports: [sport, { ...sport, id: 'other', sport_date: '2026-12-10', notes: 'Morning run' }],
+  }))
+  window.location.hash = `#/progress?period=day&date=${date}`
+  render(<App />)
+  fireEvent.click(await screen.findByRole('link', { name: 'Logged sports' }))
+  expect(await screen.findByText('Evening run')).toBeTruthy()
+  expect(screen.queryByText('Morning run')).toBeNull()
+  fireEvent.click(screen.getByText('Back to Progress'))
+  fireEvent.click(await screen.findByRole('link', { name: 'Average sleep' }))
+  expect(await screen.findByText('7 h 0 min · Manual')).toBeTruthy()
+  expect(screen.queryByText('5 h 0 min · Manual')).toBeNull()
+  fireEvent.click(screen.getByText('Clear filter'))
+  expect(await screen.findByText('5 h 0 min · Manual')).toBeTruthy()
+})

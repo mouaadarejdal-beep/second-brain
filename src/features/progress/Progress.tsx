@@ -1,3 +1,4 @@
+import type { ProgressCategory } from '../../data/types'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ProgressTrend } from './ProgressTrend'
 import { DailyScore } from './DailyScore'
@@ -5,6 +6,10 @@ import { activityBreakdown, dateRangeLabel, defaultPreferences, PERIODS, periodR
 import { durationLabel, sleepMinutes } from '../../data/sleep'
 import { useData } from '../../data/data-context'
 import { addDays, dayInZone, humanDate, validDay } from '../../lib/dates'
+
+function unitLabel(value: number | string, units: string) {
+  return value === 1 && units.endsWith('s') ? units.slice(0, -1) : units
+}
 
 export function Progress() {
   const { snap, owner } = useData()
@@ -18,13 +23,18 @@ export function Progress() {
   const results = activityBreakdown(snap, range.start, range.end, prefs.report_zone)
   const priorStart = addDays(range.start, -results.dates.length)
   const prior = activityBreakdown(snap, priorStart, range.start, prefs.report_zone)
+  const source = (path: string, review: ProgressCategory) => {
+    const params = new URLSearchParams({ review, reviewDate: day, period: period.toLowerCase() })
+    if (path === '/todo') params.set('filter', 'done')
+    return `${path}?${params}`
+  }
   const metrics = [
-    { label: 'Completed tasks', value: results.tasks.length, previous: prior.tasks.length, units: 'tasks', link: '/todo?filter=done' },
-    { label: 'Completed routines', value: results.routines, previous: prior.routines, units: 'routines', link: '/todo?filter=done' },
-    { label: 'Focused time', value: Number(results.minutes.toFixed(1)), previous: Number(prior.minutes.toFixed(1)), units: 'min', link: '/study' },
-    { label: 'Logged sports', value: results.sports.length, previous: prior.sports.length, units: 'sessions', link: '/sports' },
+    { label: 'Completed tasks', value: results.tasks.length - results.routines, previous: prior.tasks.length - prior.routines, units: 'tasks', link: source('/todo', 'tasks') },
+    { label: 'Completed routines', value: results.routines, previous: prior.routines, units: 'routines', link: source('/todo', 'routines') },
+    { label: 'Focused time', value: Number(results.minutes.toFixed(1)), previous: Number(prior.minutes.toFixed(1)), units: 'min', link: source('/study', 'study') },
+    { label: 'Logged sports', value: results.sports.length, previous: prior.sports.length, units: 'sessions', link: source('/sports', 'sports') },
     { label: 'Average sleep', value: results.averageSleep === null ? 'Missing' : durationLabel(results.averageSleep),
-      previous: prior.averageSleep === null ? 'Missing' : durationLabel(prior.averageSleep), units: '', link: '/sleep' },
+      previous: prior.averageSleep === null ? 'Missing' : durationLabel(prior.averageSleep), units: '', link: source('/sleep', 'sleep') },
   ]
 
   return <div className="momentum-page">
@@ -44,8 +54,8 @@ export function Progress() {
         <div className="progress-metrics">{metrics.map(({ label, value, previous, units, link }) => (
           <article key={label} className="progress-metric">
             <Link to={link}>{label}</Link>
-            <strong>{value}{units && <small> {units}</small>}</strong>
-            <small>Previous · {previous} {units}</small>
+            <strong>{value}{units && <small> {unitLabel(value, units)}</small>}</strong>
+            <small>Previous · {previous} {unitLabel(previous, units)}</small>
           </article>
         ))}</div>
         <p>{results.sleep.length} of {results.dates.length} nights recorded. {results.sportDurations} of {results.sports.length} sports sessions have a duration.</p>

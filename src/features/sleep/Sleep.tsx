@@ -1,3 +1,5 @@
+import { reviewSelection } from '../../data/progress'
+import { ReviewFilter } from '../progress/ReviewFilter'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AlarmControls } from '../alarm/AlarmControls'
@@ -67,14 +69,16 @@ function EditNight({ night, close, date }: { night?: SleepEntry; close: () => vo
 export function Sleep() {
   const { snap, execute } = useData()
   const [query] = useSearchParams()
+  const review = reviewSelection(query, snap, 'sleep')
   const target = query.get('date')
   const today = validDay(target) ? target : todayKey()
   const lastWeek = Array.from({ length: 7 }, (_, index) => addDays(today, index - 6))
   const history = snap.sleep.filter((night) => night.wake_date)
     .sort((a, b) => b.wake_date!.localeCompare(a.wake_date!))
+  const filteredHistory = review ? [...review.records.sleep].sort((a, b) => b.wake_date!.localeCompare(a.wake_date!)) : history
   const bedtime = snap.sleep.filter((night) => night.wake_at === null)
     .sort((a, b) => b.bedtime_at.localeCompare(a.bedtime_at))[0]
-  const latest = validDay(target) ? history.find((night) => night.wake_date === today) : history[0]
+  const latest = validDay(target) ? history.find((night) => night.wake_date === today) : filteredHistory[0]
   const [editing, setEditing] = useState<SleepEntry | 'new' | null>(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
@@ -175,8 +179,9 @@ export function Sleep() {
         </section>
         <section className="momentum-card stack">
           <h2 className="momentum-heading">History</h2>
+          <ReviewFilter review={review} clear="/sleep" />
           {target && <Link to="/sleep">All nights</Link>}
-          {history.length ? <ul className="momentum-task-list">{history.map((night) => <li key={night.id} className="momentum-task">
+          {filteredHistory.length ? <ul className="momentum-task-list">{filteredHistory.map((night) => <li key={night.id} className="momentum-task">
             <button type="button" className="momentum-task-title" onClick={() => setEditing(night)}>
               <strong>{humanDate(night.wake_date!)}</strong><small>{durationLabel(sleepMinutes(night)!)} · {night.source === 'alarm' ? 'Estimate' : 'Manual'}</small>
             </button>

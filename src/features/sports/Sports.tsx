@@ -1,3 +1,5 @@
+import { reviewSelection } from '../../data/progress'
+import { ReviewFilter } from '../progress/ReviewFilter'
 import { useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { IconFlame, IconPlus } from '../../components/Icons'
@@ -113,7 +115,8 @@ export function Sports() {
     void saveLog({ row: { id: uid(), sport_type_id: type.id, sport_date: day, duration_minutes: null, notes: null, created_at: now }, type: preset ? type : undefined })
   }
 
-  const history = snap.sports.filter((item) => !validDay(sourceDate) || item.sport_date === sourceDate)
+  const review = reviewSelection(query, snap, 'sports')
+  const history = (review?.records.sports ?? snap.sports).filter((item) => !validDay(sourceDate) || item.sport_date === sourceDate)
     .sort((a, b) => b.sport_date.localeCompare(a.sport_date) || b.created_at.localeCompare(a.created_at))
   return <div className="momentum-page">
     <header className="momentum-page-header"><p className="momentum-kicker">Movement log</p><h1 className="momentum-title">Sports</h1></header>
@@ -138,6 +141,7 @@ export function Sports() {
       </section>
       <section className="momentum-card stack">
         <h2 className="momentum-heading">History</h2>
+        <ReviewFilter review={review} clear="/sports" />
         {validDay(sourceDate) && <Link to="/sports">All sports history</Link>}
         {history.length ? <ul className="momentum-task-list">{history.map((item) => {
           const type = snap.sportTypes.find((sport) => sport.id === item.sport_type_id)

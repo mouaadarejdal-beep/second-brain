@@ -1,3 +1,5 @@
+import { reviewSelection } from '../../data/progress'
+import { ReviewFilter } from '../progress/ReviewFilter'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { AttachmentTile } from '../../components/Attachments'
@@ -93,8 +95,10 @@ export function Study() {
   const library = files.filter((file) => file.file_name.toLowerCase().includes(search.toLowerCase().trim()))
   const pins = files.filter((file) => file.pinned_at)
   const tasks = snap.tasks.filter((task) => task.study_subject_id && (!selected || task.study_subject_id === selected.id))
-  const history = snap.focus.filter((session) => !selected || session.subject_id === selected.id)
+  const review = reviewSelection(query, snap, 'study')
+  const history = (review?.records.focus ?? snap.focus).filter((session) => !selected || session.subject_id === selected.id)
     .sort((a, b) => b.end_at.localeCompare(a.end_at))
+  const [historyLimit, setHistoryLimit] = useState(10)
   return <div className="momentum-page">
     <header className="momentum-page-header"><p className="momentum-kicker">Learning workspace</p><h1 className="momentum-title">Study</h1></header>
     <div className="momentum-actions">
@@ -137,10 +141,13 @@ export function Study() {
         </section>
         <section className="momentum-card stack">
           <h2 className="momentum-heading">Focus history</h2>
-          {history.length ? <ul className="momentum-task-list">{history.slice(0, 10).map((session) => <li className="momentum-task" key={session.id}>
+          <ReviewFilter review={review} clear="/study" />
+          {history.length ? <ul className="momentum-task-list">{history.slice(0, historyLimit).map((session) => <li className="momentum-task" key={session.id}>
             <time className="momentum-time">{humanDate(session.activity_date)}</time>
             <span>{snap.tasks.find((task) => task.id === session.task_id)?.title ?? (session.mode === 'work' ? 'Focus' : 'Break')} · {Math.floor(session.focused_seconds / 60)} min {session.focused_seconds % 60} sec</span>
           </li>)}</ul> : <p className="muted">No saved sessions yet.</p>}
+          {history.length > historyLimit && <button type="button" className="btn"
+            onClick={() => setHistoryLimit((limit) => limit + 10)}>Show more sessions</button>}
         </section>
         <section className="momentum-card stack">
           <h2 className="momentum-heading">Pinned material</h2>

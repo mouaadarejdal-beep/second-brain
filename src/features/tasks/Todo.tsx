@@ -1,3 +1,5 @@
+import { reviewSelection } from '../../data/progress'
+import { ReviewFilter } from '../progress/ReviewFilter'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { IconPlus } from '../../components/Icons'
@@ -19,7 +21,10 @@ export function Todo() {
   const [search, setSearch] = useState('')
   const term = search.trim().toLowerCase()
   const tags = new Map(snap.tags.map((tag) => [tag.id, tag.name]))
-  const tasks = snap.tasks.filter((task) => filter === 'Done' ? task.done : !task.done &&
+  const review = filter === 'Done'
+    ? reviewSelection(query, snap, query.get('review') === 'routines' ? 'routines' : 'tasks') : null
+  const source = review ? review.records.tasks.filter((task) => Boolean(task.routine_id) === (review.category === 'routines')) : snap.tasks
+  const tasks = source.filter((task) => filter === 'Done' ? task.done : !task.done &&
     (filter === 'Today' ? task.scheduled_date <= today : task.scheduled_date > today))
     .filter((task) => !term || [task.title, task.notes, task.tag_id && tags.get(task.tag_id)]
       .some((field) => field?.toLowerCase().includes(term)))
@@ -38,6 +43,7 @@ export function Todo() {
     </div>
     <div className="momentum-split">
       <section className="momentum-card stack">
+        <ReviewFilter review={review} clear="/todo?filter=done" />
         <div className="momentum-form">
           <label>Search tasks<input type="search" value={search} placeholder="Title, notes or tag"
             onChange={(event) => setSearch(event.target.value)} /></label>
