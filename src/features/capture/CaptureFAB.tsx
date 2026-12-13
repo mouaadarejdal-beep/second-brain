@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { IconPlus } from '../../components/Icons'
@@ -13,25 +13,32 @@ import type { CaptureType } from './capture-context'
 
 type Draft = { id: string; text: string; body?: string; tag: string | null; date: string; type?: CaptureType; subject?: string }
 
-function loadDraft(key: string, date: string): Draft {
+function loadDraft(key: string, date: string, initialType: CaptureType, subject?: string): Draft {
   try {
     const saved = JSON.parse(sessionStorage.getItem(key) ?? 'null') as Draft | null
-    if (saved && typeof saved.id === 'string' && typeof saved.text === 'string' && validDay(saved.date)) return saved
+    if (saved && typeof saved.id === 'string' && typeof saved.text === 'string' && validDay(saved.date)
+      && (saved.body === undefined || typeof saved.body === 'string')) {
+      const type = saved.type === 'task' || saved.type === 'idea' || saved.type === 'note'
+        ? saved.type : saved.body ? 'note' : initialType
+      return { ...saved, type }
+    }
   } catch { /* Storage may be unavailable in private browsing. */ }
-  return { id: uid(), text: '', tag: null, date }
+  return { id: uid(), text: '', tag: null, date, type: initialType, subject }
 }
 
 function Composer({ initialType, date, close, draftKey, subject }: {
   initialType: CaptureType; date: string; close: () => void; draftKey: string; subject?: string
 }) {
-  const [draft, setDraft] = useState(() => {
-    const saved = loadDraft(draftKey, date)
-    return { ...saved, subject: saved.subject ?? subject } as Draft
-  })
+  const [draft, setDraft] = useState(() => loadDraft(draftKey, date, initialType, subject))
   const type = draft.type ?? initialType
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const busy = useRef(false)
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
   const { execute } = useData()
   const toast = useToast()
 
@@ -42,8 +49,12 @@ function Composer({ initialType, date, close, draftKey, subject }: {
   }
 
   function finish() {
-    try { sessionStorage.removeItem(draftKey) } catch { /* Storage may be unavailable. */ }
-    close()
+    try {
+      // A slow save may finish after Back and a new capture.
+      const saved = sessionStorage.getItem(draftKey)
+      if (saved === JSON.stringify(draft) || (!busy.current && mounted.current)) sessionStorage.removeItem(draftKey)
+    } catch { /* Storage may be unavailable. */ }
+    if (mounted.current) close()
   }
 
   async function submit(event: FormEvent) {
@@ -75,7 +86,7 @@ function Composer({ initialType, date, close, draftKey, subject }: {
           ...shared, content: text, captured_date: todayKey(), scheduled_date: draft.date === todayKey() ? null : draft.date,
           converted_task_id: null, archived_at: null,
         } })
-      toast(type === 'task' ? 'Task added' : type === 'note' ? 'Note saved' : 'Idea saved')
+      if (mounted.current) toast(type === 'task' ? 'Task added' : type === 'note' ? 'Note saved' : 'Idea saved')
       finish()
     } catch (failure) {
       setError(failure && typeof failure === 'object' && 'message' in failure
@@ -87,7 +98,12 @@ function Composer({ initialType, date, close, draftKey, subject }: {
   }
 
   return <Sheet open onClose={() => { if (!busy.current) finish() }} title="Quick capture">
-    <form className="momentum-form" onSubmit={(event) => { void submit(event) }}>
+    <form className="momentum-form" onSubmit={(event) => { void submit(event) }}
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey) || event.nativeEvent.isComposing) return
+        event.preventDefault()
+        if (!event.repeat && !busy.current) event.currentTarget.requestSubmit()
+      }}>
       <div className="momentum-segment" aria-label="Capture type">
         {(['task', 'note', 'idea'] as const).map((kind) => <button type="button" key={kind}
           aria-pressed={type === kind} disabled={pending} onClick={() => change({ type: kind })}>
@@ -104,7 +120,8 @@ function Composer({ initialType, date, close, draftKey, subject }: {
       <label>Scheduled for <input type="date" required value={draft.date} disabled={pending} onChange={(event) => change({ date: event.target.value })} /></label>
       <TagPicker value={draft.tag} onChange={(tag) => { if (!pending) change({ tag }) }} />
       {error && <p role="alert" className="form-error">{error}</p>}
-      <button className="momentum-action" type="submit" disabled={pending}>{pending ? 'Saving…' : type === 'task' ? 'Save task' : type === 'note' ? 'Save note' : 'Save idea'}</button>
+      <button className="momentum-action" type="submit" aria-keyshortcuts="Control+Enter Meta+Enter"
+        title="Save with Ctrl+Enter or ⌘+Enter" disabled={pending}>{pending ? 'Saving…' : type === 'task' ? 'Save task' : type === 'note' ? 'Save note' : 'Save idea'}</button>
     </form>
   </Sheet>
 }
