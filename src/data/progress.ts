@@ -6,7 +6,7 @@ import type { Goal, Preferences, ProgressCategory, Snapshot } from './types'
 export const CATEGORIES: ProgressCategory[] = ['tasks', 'routines', 'study', 'sports', 'sleep']
 export const LABELS: Record<ProgressCategory, string> = { tasks: 'Tasks', routines: 'Routines', study: 'Study', sports: 'Sports', sleep: 'Sleep' }
 export const UNITS: Record<ProgressCategory, string> = { tasks: 'tasks', routines: 'routines', study: 'min', sports: 'sessions', sleep: 'hours' }
-export const PERIODS = ['Day', 'This week', 'Last week', 'Month'] as const
+export const PERIODS = ['Day', 'This week', 'Last week', 'Month', 'Year'] as const
 export type Period = (typeof PERIODS)[number]
 
 export function defaultPreferences(owner: string): Preferences {
@@ -67,6 +67,7 @@ export function periodRange(period: Period, date: string) {
   if (period === 'Day') return { start: date, end: addDays(date, 1) }
   if (period === 'This week') return { start: week, end: addDays(date, 1) }
   if (period === 'Last week') return { start: addDays(week, -7), end: week }
+  if (period === 'Year') return { start: `${date.slice(0, 4)}-01-01`, end: addDays(date, 1) }
   return { start: `${date.slice(0, 7)}-01`, end: addDays(date, 1) }
 }
 

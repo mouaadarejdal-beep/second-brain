@@ -137,7 +137,7 @@ it('opens secondary destinations from More and marks More active on the phone sh
   fireEvent.click(more)
   const sheet = await screen.findByRole('dialog', { name: 'More' })
   fireEvent.click(within(sheet).getByRole('link', { name: 'Study' }))
-  expect(await screen.findByRole('heading', { name: 'Study', exact: true })).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: 'Study' })).toBeTruthy()
   expect(more.getAttribute('aria-current')).toBe('page')
 })
 

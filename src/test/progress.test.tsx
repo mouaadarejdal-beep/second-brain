@@ -153,3 +153,42 @@ it('groups a large legacy history by report zone while preserving stored days an
   expect(local.byDay.get(date)).toEqual({ tasks: 0, routines: 1, study: 25, sports: 0, sleep: 7 })
   expect(activityBreakdown(snapshot, date, '2026-12-12', 'UTC').byDay.get(date)?.tasks).toBe(1051)
 })
+
+it('leads with recorded focus and keeps the review date across weekly, monthly and yearly periods', async () => {
+  localStorage.clear()
+  window.location.hash = `#/progress?date=${date}`
+  localStorage.setItem('sb.data.v1', JSON.stringify({
+    tasks: [task, { ...task, id: 'done', done: true, completion_date: date }],
+    focus: [work, { ...work, id: 'break', mode: 'break' }, { ...work, id: 'earlier', activity_date: '2026-06-11' }],
+    events: [{ id: 'plan', activity_kind: 'study', event_date: date, start_at: `${date}T12:00:00Z`, end_at: `${date}T12:30:00Z` }],
+  }))
+  render(<App />)
+  const focus = await screen.findByRole('region', { name: 'Study Focus' })
+  const glance = screen.getByRole('region', { name: 'Week at a Glance' })
+  expect(focus.compareDocumentPosition(glance) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(glance.compareDocumentPosition(screen.getByRole('region', { name: 'Activity breakdown' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(within(focus).getByText('25 min')).toBeTruthy()
+  expect(within(focus).getByText(/30 min planned/)).toBeTruthy()
+  expect(within(glance).getByText('1 of 2')).toBeTruthy()
+  expect(within(focus).getByRole('link', { name: /Dec 11: 25 min/ }).getAttribute('href')).toContain(`/program?date=${date}`)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Last week' }))
+  expect(within(focus).getByText('0 min')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'This week' }))
+  fireEvent.click(screen.getByText('Review options'))
+  const period = screen.getByLabelText('Review period')
+  period.focus()
+  fireEvent.change(period, { target: { value: 'Month' } })
+  expect(screen.getByRole('region', { name: 'Month at a Glance' })).toBeTruthy()
+  fireEvent.change(period, { target: { value: 'Year' } })
+  expect(within(glance).getByRole('heading', { name: 'Year at a Glance' })).toBeTruthy()
+  expect(within(focus).getByText('50 min')).toBeTruthy()
+  expect(within(focus).getByRole('link', { name: 'June 2026: 25 min' }).getAttribute('href')).toContain('date=2026-06-01&view=month')
+  expect(screen.getByText('Open calendar').closest('a')?.getAttribute('href')).toContain(`date=${date}&view=year`)
+  expect(document.activeElement).toBe(period)
+
+  fireEvent.click(screen.getByRole('button', { name: 'This week' }))
+  expect(within(focus).getByText('25 min')).toBeTruthy()
+  expect(window.location.hash).toContain(`date=${date}`)
+  expect(screen.getByRole('button', { name: 'This week' }).getAttribute('aria-pressed')).toBe('true')
+}, 15_000)
