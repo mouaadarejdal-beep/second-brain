@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { humanDate, parseKey, weekStart } from '../../lib/dates'
+import { useContentTransition } from '../../lib/use-content-transition'
 import type { activityBreakdown, Period } from '../../data/progress'
 
 type Activity = ReturnType<typeof activityBreakdown>
@@ -29,6 +30,8 @@ export function StudyFocus({ current, prior, period, plannedMinutes, dailyMaximu
 }) {
   const points = chartPoints(current, period)
   const aggregate = period === 'Month' || period === 'Year'
+  const chartGroup = aggregate ? period : 'daily'
+  const chart = useContentTransition<HTMLOListElement>(chartGroup, 200)
   const peak = aggregate ? Math.max(...points.map((point) => point.minutes), ...chartPoints(prior, period).map((point) => point.minutes)) : dailyMaximum
   const scale = Math.max(30, Math.ceil(peak / 30) * 30)
   const total = Number(current.minutes.toFixed(1))
@@ -44,7 +47,7 @@ export function StudyFocus({ current, prior, period, plannedMinutes, dailyMaximu
     </p>
     <figure className="review-focus-chart" aria-label={chartLabel}>
       <div className="review-chart-axis" aria-hidden="true"><span>{scale}</span><span>{scale / 2}</span><span>0</span></div>
-      <ol className="review-chart-points" key={aggregate ? period : 'daily'}>
+      <ol ref={chart} className="review-chart-points" key={chartGroup}>
         {points.map(({ date, label, description, minutes }, index) => {
           const detail = `${description}: ${Number(minutes.toFixed(1))} min`
           return <li key={index}>
