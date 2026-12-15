@@ -3,6 +3,7 @@ import type { Attachment, Idea, Mood, Project, ProjectStep, Routine, Snapshot, T
 import { emptySnapshot } from './types'
 import type { FileJob } from '../lib/idb'
 import type { Op } from './ops'
+import type { Adapter } from './adapter'
 
 export interface DataApi {
   snap: Snapshot
@@ -11,7 +12,7 @@ export interface DataApi {
   hasSnapshot: boolean
   owner: string
   execute(op: Op): Promise<void>
-  mode: 'local' | 'cloud'
+  mode: Adapter['mode']
   reload(): void
 
   addTask(input: { title: string; scheduled_date: string; tag_id?: string | null }): void
@@ -55,7 +56,6 @@ export interface DataApi {
   openAttachment(att: Attachment): Promise<void>
   attachmentUrl(att: Attachment): Promise<string>
 
-  signOut(): void
 }
 
 const noop = () => {}
@@ -97,7 +97,6 @@ export const DataContext = createContext<DataApi>({
   removeAttachment: noop,
   openAttachment: async () => {},
   attachmentUrl: async () => '',
-  signOut: noop,
 })
 
 export function useData(): DataApi {

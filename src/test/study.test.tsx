@@ -5,6 +5,7 @@ import App from '../app/App'
 const files = vi.hoisted(() => new Map<string, Blob>())
 vi.mock('../lib/idb', () => ({
   idbGet: async (id: string) => files.get(id),
+  getStagedFile: async (owner: string, id: string) => owner === 'local' ? files.get(id) : undefined,
   idbDelete: async (id: string) => { files.delete(id) },
   idbPut: async (id: string, file: Blob) => { files.set(id, file) },
   saveFileJob: async (job: { attachment: { id: string } }, file?: Blob) => {

@@ -119,6 +119,19 @@ export function dateRangeLabel(start: string, end: string) {
   return start === last ? format(start) : `${format(start)} – ${format(last)}`
 }
 
+/** Compact date kicker. The range end is exclusive throughout the report. */
+export function progressPeriodLabel(start: string, end: string, currentYear: string, locale?: string) {
+  const first = parseKey(start)
+  const last = parseKey(addDays(end, -1))
+  const month = (date: Date) => date.toLocaleDateString(locale, { month: 'long' })
+  const sameYear = first.getFullYear() === last.getFullYear()
+  const showYear = !sameYear || String(last.getFullYear()) !== currentYear
+  const label = (date: Date) => `${date.getDate()} ${month(date)}${showYear ? ` ${date.getFullYear()}` : ''}`
+  if (first.getTime() === last.getTime()) return label(first)
+  if (sameYear && first.getMonth() === last.getMonth()) return `${first.getDate()}–${label(last)}`
+  return `${label(first)} – ${label(last)}`
+}
+
 // Carry the original report selection so Back and copied links resolve to the same records.
 export function reviewSelection(query: URLSearchParams, snap: Snapshot, category: ProgressCategory) {
   const day = query.get('reviewDate')

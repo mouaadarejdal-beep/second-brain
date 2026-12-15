@@ -13,9 +13,9 @@ import type { CaptureType } from './capture-context'
 
 type Draft = { id: string; text: string; body?: string; tag: string | null; date: string; type?: CaptureType; subject?: string }
 
-function loadDraft(key: string, date: string, initialType: CaptureType, subject?: string): Draft {
+function loadDraft(key: string | null, date: string, initialType: CaptureType, subject?: string): Draft {
   try {
-    const saved = JSON.parse(sessionStorage.getItem(key) ?? 'null') as Draft | null
+    const saved = JSON.parse((key ? sessionStorage.getItem(key) : null) ?? 'null') as Draft | null
     if (saved && typeof saved.id === 'string' && typeof saved.text === 'string' && validDay(saved.date)
       && (saved.body === undefined || typeof saved.body === 'string')) {
       const type = saved.type === 'task' || saved.type === 'idea' || saved.type === 'note'
@@ -27,7 +27,7 @@ function loadDraft(key: string, date: string, initialType: CaptureType, subject?
 }
 
 function Composer({ initialType, date, close, draftKey, subject, opener }: {
-  initialType: CaptureType; date: string; close: () => void; draftKey: string; subject?: string; opener: HTMLElement | null
+  initialType: CaptureType; date: string; close: () => void; draftKey: string | null; subject?: string; opener: HTMLElement | null
 }) {
   const [draft, setDraft] = useState(() => loadDraft(draftKey, date, initialType, subject))
   const type = draft.type ?? initialType
@@ -46,11 +46,11 @@ function Composer({ initialType, date, close, draftKey, subject, opener }: {
   function change(patch: Partial<Draft>) {
     const next = { ...draft, ...patch }
     setDraft(next)
-    try { sessionStorage.setItem(draftKey, JSON.stringify(next)) } catch { /* Keep input editable. */ }
+    try { if (draftKey) sessionStorage.setItem(draftKey, JSON.stringify(next)) } catch { /* Keep input editable. */ }
   }
 
   function finish() {
-    try {
+    if (draftKey) try {
       // A slow save may finish after Back and a new capture.
       const saved = sessionStorage.getItem(draftKey)
       if (saved === JSON.stringify(draft) || (!busy.current && mounted.current)) sessionStorage.removeItem(draftKey)
@@ -140,7 +140,7 @@ function Composer({ initialType, date, close, draftKey, subject, opener }: {
 }
 
 export function CaptureProvider({ children }: { children: ReactNode }) {
-  const { owner } = useData()
+  const { owner, mode } = useData()
   const location = useLocation()
   const navigate = useNavigate()
   const query = new URLSearchParams(location.search)
@@ -173,7 +173,7 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
     {children}
     {(type === 'task' || type === 'idea' || type === 'note') && <Composer
       initialType={type} date={validDay(proposedDate) ? proposedDate : todayKey()}
-      draftKey={`sb.capture.${owner}`} close={close} subject={proposedSubject ?? undefined} opener={opener.current}
+      draftKey={mode === 'demo' ? null : `sb.capture.${owner}`} close={close} subject={proposedSubject ?? undefined} opener={opener.current}
     />}
   </CaptureContext.Provider>
 }

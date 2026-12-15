@@ -15,7 +15,9 @@ A personal daily OS — tasks, idea capture, mood reflections, streaks, and a co
 
 Out of the box everything persists **on-device** (IndexedDB for records and files) — no account, works offline.
 
-To sync across devices via **Supabase**: create a free project, run all files in `supabase/migrations/` in order in its SQL editor, add one user under Authentication, then copy `.env.example` to `.env` and fill in the URL + anon key. On next launch the app gates behind sign-in and syncs everything (row-level security scopes all data to your user; attachments upload to private Storage with an offline retry queue).
+To sync across devices with **Supabase**, apply the numbered migrations to a development project and configure the project URL and public key using `.env.example`. Enable email/password sign-up and configure the email confirmation redirect for the app. Existing accounts can sign in, and new users can create an account. Row-level security scopes cloud records and private files to their owner.
+
+**Use on this device** opens the existing on-device workspace. Switching to a signed-in workspace keeps its records separate. The demo runs with temporary sample data. Settings provides **Reset demo** and **Exit demo**. Neither action changes device or account data.
 
 ## Folder structure
 

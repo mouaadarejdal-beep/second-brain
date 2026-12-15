@@ -1,4 +1,4 @@
-import { clearFileJob, idbGet, type FileJob } from '../lib/idb'
+import { clearFileJob, getStagedFile, type FileJob } from '../lib/idb'
 import type { Adapter } from './adapter'
 import type { Op } from './ops'
 
@@ -10,7 +10,7 @@ export async function runFileJob(job: FileJob, adapter: Adapter, execute: (op: O
     await clearFileJob(job, true)
     return
   }
-  const blob = await idbGet(att.id)
+  const blob = await getStagedFile(job.owner, att.id)
   if (!blob) throw new Error('This device no longer has the staged file.')
   if (adapter.mode === 'local') {
     await execute({ kind: 'insertOnce', table: 'attachments', row: { ...att, file_url: `idb:${att.id}` } })

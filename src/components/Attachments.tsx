@@ -60,7 +60,7 @@ export function AttachmentTile({ att, label }: { att: Attachment; label?: string
 
 /** A task/idea card's attachment row: existing files + add/camera buttons. */
 export function AttachmentStrip({ parentType, parentId }: { parentType: 'task' | 'idea'; parentId: string }) {
-  const { snap, attach, fileJobs, fileError, retryFiles } = useData()
+  const { snap, attach, fileJobs, fileError, retryFiles, mode } = useData()
   const fileRef = useRef<HTMLInputElement>(null)
   const camRef = useRef<HTMLInputElement>(null)
   const touch = isTouchDevice()
@@ -68,6 +68,8 @@ export function AttachmentStrip({ parentType, parentId }: { parentType: 'task' |
 
   const pending = fileJobs.filter((job) => job.attachment.parent_id === parentId &&
     job.attachment.parent_type === parentType && !atts.some((att) => att.id === job.attachment.id))
+
+  if (mode === 'demo') return null
 
   const onFiles = (list: FileList | null) => {
     if (list && list.length > 0) void attach(parentType, parentId, [...list])

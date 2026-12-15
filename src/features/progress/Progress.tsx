@@ -5,7 +5,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { IconCalendar } from '../../components/Icons'
 import { ProgressTrend } from './ProgressTrend'
 import { DailyScore } from './DailyScore'
-import { activityBreakdown, dateRangeLabel, defaultPreferences, PERIODS, periodRange, type Period } from '../../data/progress'
+import { activityBreakdown, dateRangeLabel, defaultPreferences, PERIODS, periodRange, progressPeriodLabel, type Period } from '../../data/progress'
 import { durationLabel, sleepMinutes } from '../../data/sleep'
 import { useData } from '../../data/data-context'
 import { addDays, dayInZone, humanDate, validDay, weekStart } from '../../lib/dates'
@@ -91,7 +91,7 @@ export function Progress() {
   const calendarView = period === 'Year' ? 'year' : period === 'Month' ? 'month' : 'week'
 
   return <div className="momentum-page progress-page">
-    <header className="momentum-page-header"><p className="momentum-kicker">{dateRangeLabel(range.start, range.end)}</p><h1 className="momentum-title">Progress</h1></header>
+    <header className="momentum-page-header"><p className="momentum-kicker">{progressPeriodLabel(range.start, range.end, today.slice(0, 4))}</p><h1 className="momentum-title">Progress</h1></header>
     <div className="review-controls">
       <div className="momentum-segment review-weeks" role="group" aria-label="Review week">
         {WEEK_PERIODS.map((item) => <button type="button" key={item} aria-pressed={period === item} onClick={() => setPeriod(item)}>{item}</button>)}

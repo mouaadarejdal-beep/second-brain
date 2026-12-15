@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { IconLogOut, IconMonitor, IconMoon, IconSun, IconTrash } from '../../components/Icons'
 import { Sheet } from '../../components/ui'
 import { ProgressSettingsSection } from '../progress/DailyScore'
 import { useData } from '../../data/data-context'
 import { TAG_COLORS } from '../../data/types'
-import { useSession } from '../auth/session'
+import type { WorkspaceActions } from '../auth/workspace'
 import { useTheme } from '../../theme/theme-context'
 import type { ThemePref } from '../../theme/theme-context'
 
@@ -100,14 +101,57 @@ export function TagManager() {
   )
 }
 
-export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { mode, signOut } = useData()
+function WorkspaceSettings({ actions, onClose }: { actions: WorkspaceActions; onClose: () => void }) {
+  const { mode } = useData()
+  const [resetting, setResetting] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function signOut() {
+    if (busy || !actions.signOut) return
+    setBusy(true)
+    setError('')
+    try { await actions.signOut() }
+    catch { setError('Couldn’t sign out. Check your connection and try again.') }
+    finally { setBusy(false) }
+  }
+
+  return <section className="set-sec workspace-settings">
+    <h3>Workspace</h3>
+    <p className="muted small">{mode === 'cloud' ? (actions.email || 'Signed-in workspace') :
+      mode === 'demo' ? 'Demo workspace. Changes disappear when you exit or reload.' : 'Personal workspace on this device.'}</p>
+    <div className="momentum-actions">
+      <Link className="momentum-action secondary" to="/welcome" onClick={onClose}>Getting started</Link>
+      {actions.openDemo && <button type="button" className="momentum-action secondary" onClick={actions.openDemo}>Open demo</button>}
+      {actions.useDevice && <button type="button" className="momentum-action secondary" onClick={actions.useDevice}>Use on this device</button>}
+      {actions.openAccount && <button type="button" className="momentum-action secondary" onClick={actions.openAccount}>Open account access</button>}
+      {actions.signOut && <button type="button" className="momentum-action secondary" disabled={busy} onClick={() => { void signOut() }}>
+        <IconLogOut size={16} /> {busy ? 'Signing out…' : 'Sign out'}
+      </button>}
+      {actions.exitDemo && <button type="button" className="momentum-action secondary" onClick={actions.exitDemo}>Exit demo</button>}
+      {actions.resetDemo && !resetting && <button type="button" className="momentum-action secondary" onClick={() => setResetting(true)}>Reset demo</button>}
+    </div>
+    {resetting && <div className="stack">
+      <p>Restore the original sample data and discard your demo changes?</p>
+      <div className="momentum-actions">
+        <button type="button" className="momentum-action" onClick={actions.resetDemo}>Restore sample data</button>
+        <button type="button" className="momentum-action secondary" onClick={() => setResetting(false)}>Cancel reset</button>
+      </div>
+    </div>}
+    {error && <p className="form-error" role="alert">{error}</p>}
+  </section>
+}
+
+export function SettingsSheet({ open, onClose, actions, returnFocus }: {
+  open: boolean; onClose: () => void; actions: WorkspaceActions; returnFocus: HTMLElement | null
+}) {
+  const { mode } = useData()
   const { pref, setPref } = useTheme()
-  const session = useSession()
 
   return (
-    <Sheet open={open} onClose={onClose} title="Settings">
-      <section className="set-sec">
+    <Sheet open={open} onClose={onClose} returnFocus={returnFocus} title="Settings">
+      <WorkspaceSettings actions={actions} onClose={onClose} />
+      {mode !== 'demo' && <section className="set-sec">
         <h3>Appearance</h3>
         <div className="seg" role="radiogroup" aria-label="Theme">
           {THEME_OPTIONS.map(({ value, label, icon: Icon }) => (
@@ -123,34 +167,13 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
             </button>
           ))}
         </div>
-      </section>
-
+      </section>}
       <section className="set-sec">
         <h3>Tags</h3>
         <p className="muted small">Tags color-code tasks, ideas, and the calendar.</p>
         <TagManager />
       </section>
-
       <ProgressSettingsSection />
-
-      <section className="set-sec">
-        <h3>Sync</h3>
-        {mode === 'cloud' ? (
-          <div className="sync-row">
-            <p className="muted small">
-              Synced across devices{session?.user.email ? ` as ${session.user.email}` : ''}.
-            </p>
-            <button type="button" className="btn small" onClick={signOut}>
-              <IconLogOut size={14} /> Sign out
-            </button>
-          </div>
-        ) : (
-          <p className="muted small">
-            Your data lives on this device. To sync across devices, create a free Supabase project, run the SQL in
-            supabase/migrations, and put its URL and anon key in .env — the app switches to cloud mode on next launch.
-          </p>
-        )}
-      </section>
     </Sheet>
   )
 }

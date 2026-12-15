@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, it } from 'vitest'
 import App from '../app/App'
-import { activityBreakdown, dailyProgress, defaultPreferences } from '../data/progress'
+import { activityBreakdown, dailyProgress, defaultPreferences, progressPeriodLabel } from '../data/progress'
 import { todayKey } from '../lib/dates'
 import { emptySnapshot } from '../data/types'
 import type { FocusSession, SleepEntry, Task } from '../data/types'
@@ -192,3 +192,10 @@ it('leads with recorded focus and keeps the review date across weekly, monthly a
   expect(window.location.hash).toContain(`date=${date}`)
   expect(screen.getByRole('button', { name: 'This week' }).getAttribute('aria-pressed')).toBe('true')
 }, 15_000)
+
+
+it('formats the approved compact period label from the actual inclusive dates', () => {
+  expect(progressPeriodLabel('2026-12-07', '2026-12-14', '2026', 'en')).toBe('7–13 December')
+  expect(progressPeriodLabel('2026-12-13', '2026-12-14', '2026', 'en')).toBe('13 December')
+  expect(progressPeriodLabel('2025-12-28', '2026-01-04', '2026', 'en')).toBe('28 December 2025 – 3 January 2026')
+})

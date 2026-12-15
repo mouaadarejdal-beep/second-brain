@@ -2,7 +2,7 @@
 // Activated automatically when VITE_SUPABASE_URL / _ANON_KEY are set.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { idbDelete, idbGet } from '../lib/idb'
+import { fileBlobKey, getStagedFile, idbDelete } from '../lib/idb'
 import type { Adapter } from './adapter'
 import type { Op, TableName } from './ops'
 import type { Snapshot } from './types'
@@ -28,7 +28,7 @@ const TABLE: Record<TableName, string> = {
 
 const BUCKET = 'files'
 
-// user_id is never sent: the DB defaults it to auth.uid().
+// The owner is set explicitly on writes and checked by database policies.
 const COLS: Record<TableName, string[]> = {
   tags: ['id', 'name', 'color', 'created_at'],
   tasks: ['id', 'title', 'notes', 'scheduled_date', 'done', 'done_at', 'tag_id', 'routine_id', 'routine_date', 'due_date', 'completion_date', 'study_subject_id', 'created_at'],
@@ -54,11 +54,11 @@ function pick(table: TableName, row: Record<string, unknown>): Record<string, un
   return out
 }
 
-export function remoteAdapter(client: SupabaseClient, owner: string): Adapter {
+export function remoteAdapter(client: SupabaseClient, owner: string, auth = client.auth): Adapter {
   const signedUrls = new Map<string, { url: string; expires: number }>()
 
   async function requireUserId(): Promise<string> {
-    const { data, error } = await client.auth.getSession()
+    const { data, error } = await auth.getSession()
     if (error || data.session?.user.id !== owner) throw error ?? new Error('This workspace is no longer signed in.')
     return owner
   }
@@ -215,10 +215,11 @@ export function remoteAdapter(client: SupabaseClient, owner: string): Adapter {
       await requireUserId()
       // Queued or still on-device: serve the local blob.
       if (!att.file_url || att.file_url.startsWith('idb:')) {
-        const blob = await idbGet(att.id)
+        const blob = await getStagedFile(owner, att.id)
         if (!blob) throw new Error('File not uploaded yet')
         return URL.createObjectURL(blob)
       }
+      if (!att.file_url.startsWith(`${owner}/`)) throw new Error('This file is outside the signed-in workspace.')
       const cached = signedUrls.get(att.id)
       if (cached && cached.expires > Date.now()) return cached.url
       const { data, error } = await client.storage.from(BUCKET).createSignedUrl(att.file_url, 3600)
@@ -229,8 +230,8 @@ export function remoteAdapter(client: SupabaseClient, owner: string): Adapter {
 
     async deleteFile(att) {
       await requireUserId()
-      await idbDelete(att.id).catch(() => {})
-      if (att.file_url && !att.file_url.startsWith('idb:')) {
+      await idbDelete(fileBlobKey(owner, att.id)).catch(() => {})
+      if (att.file_url.startsWith(`${owner}/`)) {
         const { error } = await client.storage.from(BUCKET).remove([att.file_url])
         if (error) throw error
       }

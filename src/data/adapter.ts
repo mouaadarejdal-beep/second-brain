@@ -1,13 +1,9 @@
 import type { Op } from './ops'
 import type { Attachment, Snapshot } from './types'
 
-/**
- * Persistence boundary. Two implementations: `localAdapter` (on-device,
- * zero-setup) and `remoteAdapter` (Supabase cloud sync). The provider is
- * oblivious to which one it's talking to.
- */
+/** The persistence boundary for on-device, signed-in, and temporary demo workspaces. */
 export interface Adapter {
-  mode: 'local' | 'cloud'
+  mode: 'local' | 'cloud' | 'demo'
   load(): Promise<Snapshot>
   /** Commit one operation and return the canonical snapshot when available. */
   commit(op: Op): Promise<Snapshot | void>

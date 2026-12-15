@@ -1,0 +1,47 @@
+.access-page { min-height: 100dvh; }
+.access-header {
+  display: flex;
+  width: min(100% - 40px, 1086px);
+  margin: 0 auto;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--line);
+}
+.access-content {
+  display: grid;
+  align-items: start;
+  gap: 16px;
+  width: min(100% - 40px, 920px);
+  margin: clamp(24px, 6vh, 64px) auto;
+}
+.access-account, .access-demo { padding: clamp(16px, 3vw, 24px); }
+.access-account .momentum-title { font-size: clamp(3rem, 9vw, 4.75rem); }
+.access-account .btn, .access-device, .access-demo button, .access-guide { justify-self: start; }
+.access-demo { border-radius: 6px 29px 6px 6px; background: var(--lime); color: var(--flame-ink); }
+.access-demo .momentum-action { background: var(--flame); color: #FFFCF4; }
+.access-demo .momentum-action:hover { background: var(--deep); }
+.access-demo .momentum-action:focus-visible { outline-color: var(--flame); }
+.access-guide { max-width: 640px; }
+.workspace-demo-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 4px 12px;
+  margin-bottom: 12px;
+  background: var(--tint);
+  border-radius: var(--radius);
+}
+.workspace-demo-notice .btn { min-height: 44px; }
+.workspace-settings .momentum-action.secondary { min-height: 44px; }
+
+@media (min-width: 768px) {
+  .access-content { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 20px; }
+}
+
+.momentum-priority[data-onboarding='true'] .momentum-mark { opacity: .2; }
+.momentum-priority[data-onboarding='true'] a.momentum-action { text-decoration: none; }
+
+@media (min-width: 1152px) {
+  .momentum-shell:has(.workspace-demo-notice) .momentum-top { margin-top: 64px; }
+}

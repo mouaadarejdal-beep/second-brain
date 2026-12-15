@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AlarmControls } from '../alarm/AlarmControls'
 import { useAlarm } from '../alarm/alarm-context'
-import { androidAlarm } from '../alarm/native-alarm'
+import { androidAlarm as nativeAlarm } from '../alarm/native-alarm'
 import { IconMoon } from '../../components/Icons'
 import { Sheet } from '../../components/ui'
 import { useData } from '../../data/data-context'
@@ -21,7 +21,8 @@ function newNight(time = new Date().toISOString()): SleepEntry {
 }
 
 function EditNight({ night, close, date }: { night?: SleepEntry; close: () => void; date: string }) {
-  const { execute } = useData()
+  const { execute, mode } = useData()
+  const androidAlarm = nativeAlarm && mode !== 'demo'
   const alarm = useAlarm()
   const [record] = useState(() => night ?? newNight())
   const [bedtime, setBedtime] = useState(night ? localInput(night.bedtime_at) : `${addDays(date, -1)}T23:00`)
@@ -67,7 +68,8 @@ function EditNight({ night, close, date }: { night?: SleepEntry; close: () => vo
 }
 
 export function Sleep() {
-  const { snap, execute } = useData()
+  const { snap, execute, mode } = useData()
+  const androidAlarm = nativeAlarm && mode !== 'demo'
   const [query] = useSearchParams()
   const review = reviewSelection(query, snap, 'sleep')
   const target = query.get('date')

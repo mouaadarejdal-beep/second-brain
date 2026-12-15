@@ -7,6 +7,7 @@ import { durationLabel, sleepMinutes } from '../../data/sleep'
 import { useData } from '../../data/data-context'
 import { dateKey, dayInZone, deviceZone } from '../../lib/dates'
 import { useNow } from '../../lib/useNow'
+import { useOnboarding } from '../auth/use-onboarding'
 import { useCapture } from '../capture/capture-context'
 import { useFocus } from '../focus/focus-context'
 import { ReflectionCard } from '../home/Home'
@@ -22,6 +23,7 @@ export function Today() {
   const now = useNow(30_000)
   const day = dateKey(now)
   const capture = useCapture()
+  const onboarding = useOnboarding()
   const taskPositions = useTodayTaskMotion()
   const mark = useTaskCompletion((id) => {
     window.requestAnimationFrame(() => {
@@ -39,6 +41,7 @@ export function Today() {
   const pending = agenda.tasks.filter(({ task }) => !task.done)
   const priority = pending[0]
   const showTimer = focus.todayExpanded
+  const showOnboarding = !showTimer && !priority && onboarding.visible
   const heroTask = showTimer ? pending.find(({ task }) => task.id === focus.timer?.taskId) : priority
   const [editing, setEditing] = useState<(typeof pending)[number] | null>(null)
   const completed = snap.tasks.filter((task) => completedOn(task, day, (instant) => dayInZone(instant, deviceZone())))
@@ -57,10 +60,11 @@ export function Today() {
     <div ref={(node) => { phaseContent.current = node; taskPositions.current = node }} className="momentum-today">
       <div className="momentum-today-main">
         <section className="momentum-priority" data-focus-open={showTimer}
-          data-focus-restoring={showTimer && focus.restoring} data-task-section="priority">
+          data-focus-restoring={showTimer && focus.restoring} data-onboarding={showOnboarding} data-task-section="priority">
           <p className="momentum-kicker">{showTimer ? focus.timer?.mode === 'break' ? 'Break' : 'Focus session' : 'Current priority'}</p>
           <h2>{heroTask ? <button type="button" className="priority-title" data-today-task={heroTask.task.id} aria-label={`Edit ${heroTask.task.title}`}
-            onClick={() => setEditing(heroTask)}>{heroTask.task.title}</button> : showTimer ? focus.timer?.title : 'Plan your day'}</h2>
+            onClick={() => setEditing(heroTask)}>{heroTask.task.title}</button> : showTimer ? focus.timer?.title : showOnboarding ? 'Get started' : 'Plan your day'}</h2>
+          {showOnboarding && <p className="priority-context">Capture your first task and choose a day to work on it.</p>}
           {heroTask?.event && <p className="priority-context">Scheduled for {eventTime(heroTask.event)}</p>}
           <span className="momentum-mark" aria-hidden="true" />
           <div className="today-focus-expansion"><div>{focus.todayControls}</div></div>
@@ -68,7 +72,13 @@ export function Today() {
             {priority ? <>
               <button type="button" className="momentum-action lime" onClick={() => focus.start('work', priority.task)}><IconArrowRight size={18} /> Start focus</button>
               <button className="momentum-action priority-done" type="button" onClick={() => { void mark(priority.task, true) }}><IconCheck size={18} /> Mark done</button>
-            </> : <button type="button" className="momentum-action lime" onClick={(event) => capture('task', day, undefined, event.currentTarget)}><IconPlus size={18} /> Add task</button>}
+            </> : <>
+              <button type="button" className="momentum-action lime" onClick={(event) => capture('task', day, undefined, event.currentTarget)}><IconPlus size={18} /> Add task</button>
+              {showOnboarding && <>
+                <Link to="/welcome" className="momentum-action priority-done">Getting started guide</Link>
+                <button type="button" className="momentum-action priority-done" onClick={onboarding.dismiss}>Dismiss guide</button>
+              </>}
+            </>}
           </div>}
         </section>
         <section className="momentum-card today-summary" aria-label="Daily review">

@@ -2,18 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useToast } from '../components/toast-context'
 import { uid } from '../lib/ids'
-import { idbGet, listFileJobs, saveFileJob, type FileJob } from '../lib/idb'
+import { listFileJobs, saveFileJob, type FileJob } from '../lib/idb'
 import { runFileJob } from './file-jobs'
 import { todayKey } from '../lib/dates'
-import { supabase } from '../lib/supabase'
-import type { Adapter } from './adapter'
 import { DataContext } from './data-context'
 import type { DataApi } from './data-context'
-import { localAdapter } from './local'
 import { attachmentsFor, ideaToTask, logFor, routinesDue } from './logic'
+import type { Adapter } from './adapter'
 import type { Op } from './ops'
 import { applyOp } from './ops'
-import { remoteAdapter } from './remote'
 import type { Attachment, Routine, Snapshot, Task } from './types'
 import { emptySnapshot } from './types'
 
@@ -29,14 +26,8 @@ function errMsg(e: unknown): string {
   return 'something went wrong'
 }
 
-export function DataProvider({ children, owner = 'local' }: { children: ReactNode; owner?: string }) {
+export function DataProvider({ children, owner, adapter }: { children: ReactNode; owner: string; adapter: Adapter }) {
   const toast = useToast()
-  const adapterRef = useRef<Adapter | null>(null)
-  if (adapterRef.current === null) {
-    adapterRef.current = supabase ? remoteAdapter(supabase, owner) : localAdapter()
-  }
-  const adapter = adapterRef.current
-
   const [snap, setSnap] = useState<Snapshot>(emptySnapshot)
   const [ready, setReady] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -134,22 +125,13 @@ export function DataProvider({ children, owner = 'local' }: { children: ReactNod
   }, [adapter, execute])
 
   const retryFiles = useCallback(async () => {
-    if (!active.current || typeof indexedDB === 'undefined') return
+    if (adapter.mode === 'demo' || !active.current || typeof indexedDB === 'undefined') return
     try {
       const jobs = await listFileJobs(owner)
       if (!active.current) return
       setFileJobs(jobs)
       setFileError(null)
       await Promise.allSettled(jobs.map(processFile))
-      if (adapter.mode !== 'cloud') return
-      // Older clients stored queued bytes with only the attachment row as a pointer.
-      const known = new Set(jobs.map(({ attachment }) => attachment.id))
-      for (const att of snapRef.current.attachments) {
-        if (att.file_url || known.has(att.id) || !(await idbGet(att.id))) continue
-        const job: FileJob = { owner, attachment: att, kind: 'upload' }
-        await saveFileJob(job)
-        await processFile(job).catch(() => {})
-      }
     } catch (error) {
       if (active.current) setFileError(errMsg(error))
     }
@@ -393,6 +375,7 @@ export function DataProvider({ children, owner = 'local' }: { children: ReactNod
       retryFiles,
 
       async attach(parentType, parentId, files, subjectId) {
+        if (adapter.mode === 'demo' || !active.current) return
         for (const file of files) {
           if (file.size > 25 * 1024 * 1024) {
             setFileError('Choose a file that is 25 MiB or smaller.')
@@ -419,6 +402,7 @@ export function DataProvider({ children, owner = 'local' }: { children: ReactNod
       },
 
       async removeAttachment(att) {
+        if (adapter.mode === 'demo' || !active.current) return
         const running = activeJobs.current.get(att.id)
         if (running) await running.catch(() => {})
         const current = snapRef.current.attachments.find((row) => row.id === att.id) ?? att
@@ -436,6 +420,7 @@ export function DataProvider({ children, owner = 'local' }: { children: ReactNod
       async openAttachment(att) {
         try {
           const url = await adapter.fileUrl(att)
+          if (!active.current) return
           const a = document.createElement('a')
           a.href = url
           a.target = '_blank'
@@ -444,17 +429,14 @@ export function DataProvider({ children, owner = 'local' }: { children: ReactNod
           a.click()
           a.remove()
         } catch (e) {
-          toast(`Couldn't open file — ${errMsg(e)}`)
+          if (active.current) toast(`Couldn't open file — ${errMsg(e)}`)
         }
       },
 
-      attachmentUrl(att) {
-        return adapter.fileUrl(att)
-      },
-
-      signOut() {
-        try { sessionStorage.removeItem(`sb.capture.${owner}`) } catch { /* Storage may be unavailable. */ }
-        supabase?.auth.signOut()
+      async attachmentUrl(att) {
+        const url = await adapter.fileUrl(att)
+        if (!active.current) throw new Error('This workspace is closed.')
+        return url
       },
     }
   }, [adapter, commitOp, execute, fileError, fileJobs, hasSnapshot, loadError, owner, processFile, ready, reload, retryFiles, snap, toast])

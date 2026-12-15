@@ -37,5 +37,5 @@ it('reaches recovery when browser storage is blocked before theme initialization
     blocked.mockRestore()
   }
   fireEvent.click(screen.getByText('Try again'))
-  expect(await screen.findByText('Plan your day')).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: 'Get started' })).toBeTruthy()
 })

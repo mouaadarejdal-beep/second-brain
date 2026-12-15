@@ -75,7 +75,7 @@ function LibraryFile({ file, pending }: { file: Attachment; pending: boolean }) 
 }
 
 export function Study() {
-  const { snap, attach, fileJobs, fileError, retryFiles, execute } = useData()
+  const { snap, attach, fileJobs, fileError, retryFiles, mode, execute } = useData()
   const [query, setQuery] = useSearchParams()
   const [editing, setEditing] = useState(false)
   const [search, setSearch] = useState('')
@@ -158,11 +158,12 @@ export function Study() {
       <section className="momentum-card stack">
         <h2 className="momentum-heading">Library</h2>
         <div className="momentum-form">
-          <label>Upload files<input type="file" multiple onChange={(event) => {
+          <label>Upload files<input type="file" multiple disabled={mode === 'demo'} onChange={(event) => {
             const picked = Array.from(event.target.files ?? [])
             event.target.value = ''
             void attach('study', '', picked, selected?.id)
           }} /></label>
+          {mode === 'demo' && <p className="muted">File uploads are available in personal workspaces.</p>}
           <label>Search files<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
         </div>
         {fileError && <div role="alert" className="stack">

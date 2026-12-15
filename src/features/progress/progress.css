@@ -4,12 +4,9 @@
   min-width: 0;
 }
 
-.momentum-shell:has(.progress-page) :is(.momentum-brand, .momentum-nav-item),
 .progress-page :is(.review-calendar .momentum-action, .review-chart-point, .review-highlight) {
   text-decoration: none;
 }
-
-.momentum-shell:has(.progress-page) .momentum-brand { color: var(--text); }
 
 @media (max-width: 767px) {
   .progress-page .momentum-title { font-size: clamp(3rem, 16vw, 3.9375rem); }
@@ -179,16 +176,6 @@
   .momentum-shell:has(.progress-page) .momentum-content { padding-inline-start: 33px; }
   .momentum-shell:has(.progress-page) .momentum-top { top: 67px; right: 34px; }
   .momentum-shell:has(.progress-page) .momentum-capture { min-width: 156px; font-size: 13px; }
-  .momentum-shell:has(.progress-page) .momentum-rail .momentum-brand { gap: 6px; margin-inline: 7px; font-size: 16px; }
-  .momentum-shell:has(.progress-page) .momentum-rail .momentum-mark { width: 28px; }
-  .momentum-shell:has(.progress-page) .momentum-rail-nav .momentum-nav-item:not([aria-current='page']) .momentum-nav-icon { color: var(--muted); }
-  .momentum-shell:has(.progress-page) .momentum-rail-nav:not(.momentum-rail-secondary) { gap: 5px; padding-top: 15px; }
-  .momentum-shell:has(.progress-page) .momentum-rail-nav:not(.momentum-rail-secondary) .momentum-nav-item {
-    min-height: 46px;
-    gap: 14px;
-    padding-inline: 13px;
-  }
-
   .progress-page .momentum-page-header { margin-bottom: 19px; }
   .progress-page .momentum-page-header .momentum-kicker { margin: 0; padding-top: 2px; font-size: 11px; line-height: 15px; }
   .progress-page .momentum-title { letter-spacing: -.0065em; line-height: 1; }

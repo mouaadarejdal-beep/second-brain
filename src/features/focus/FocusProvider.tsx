@@ -20,10 +20,13 @@ function readTimer(key: string): ActiveFocus | null {
 }
 
 export function FocusProvider({ children }: { children: ReactNode }) {
-  const { owner, execute, snap } = useData()
+  const { owner, mode, execute, snap } = useData()
   const { pathname } = useLocation()
   const key = `sb.focus.${owner}`
-  const [timer, setTimer] = useState(() => readTimer(key))
+  const demo = mode === 'demo'
+  const demoTimer = useRef<ActiveFocus | null>(null)
+  const latestTimer = useCallback(() => demo ? demoTimer.current : readTimer(key), [demo, key])
+  const [timer, setTimer] = useState(() => demo ? null : readTimer(key))
   const [expandedRoute, setExpandedRoute] = useState<string | null>(null)
   const [restoring, setRestoring] = useState(false)
   const [confirmEnd, setConfirmEnd] = useState(false)
@@ -38,20 +41,23 @@ export function FocusProvider({ children }: { children: ReactNode }) {
   const zone = snap.preferences[0]?.report_zone ?? deviceZone()
 
   const persist = useCallback((value: ActiveFocus | null) => {
-    try {
-      if (value) localStorage.setItem(key, JSON.stringify(value))
-      else localStorage.removeItem(key)
-    } catch {
-      setError('This device could not persist the timer. Free up storage and try again.')
-      return false
+    if (demo) demoTimer.current = value
+    else {
+      try {
+        if (value) localStorage.setItem(key, JSON.stringify(value))
+        else localStorage.removeItem(key)
+      } catch {
+        setError('This device could not persist the timer. Free up storage and try again.')
+        return false
+      }
     }
     setTimer(value)
     return true
-  }, [key])
+  }, [demo, key])
 
   const finish = useCallback(async (current: ActiveFocus, outcome: 'complete' | 'early') => {
     if (saving.current === current.id) return
-    const latest = readTimer(key)
+    const latest = latestTimer()
     if (latest?.id !== current.id) return
     current = latest
     const recorded = current.result ?? focusResult(current, Date.now(), outcome)
@@ -65,7 +71,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     saving.current = current.id
     try {
       await execute({ kind: 'insertOnce', table: 'focus', row: result })
-      if (readTimer(key)?.id === current.id) persist(null)
+      if (latestTimer()?.id === current.id) persist(null)
       setExpandedRoute(null)
       setConfirmEnd(false)
       setError('')
@@ -73,12 +79,13 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     } catch {
       setError('Couldn’t save the finished session. Retry to keep it in your history.')
     } finally { saving.current = null }
-  }, [execute, key, persist, snap.subjects, snap.tasks, toast])
+  }, [execute, latestTimer, persist, snap.subjects, snap.tasks, toast])
 
   useEffect(() => {
+    if (demo) return
     const sync = (event: StorageEvent) => {
       if (event.key !== key && event.key !== null) return
-      const stored = readTimer(key)
+      const stored = latestTimer()
       setTimer(stored)
       setConfirmEnd(false)
       setError('')
@@ -86,7 +93,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     }
     window.addEventListener('storage', sync)
     return () => window.removeEventListener('storage', sync)
-  }, [key, timer?.id])
+  }, [demo, key, latestTimer, timer?.id])
 
   useEffect(() => {
     if (expandedRoute !== null && expandedRoute !== pathname) {
@@ -107,7 +114,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     if (!timer || timer.deadline === null || timer.result) return
     const deadline = timer.deadline
     const due = () => {
-      const current = readTimer(key)
+      const current = latestTimer()
       if (current?.id === timer.id && current.deadline === deadline && Date.now() >= deadline) {
         void finish(current, 'complete')
       }
@@ -118,28 +125,28 @@ export function FocusProvider({ children }: { children: ReactNode }) {
       window.clearTimeout(timeout)
       document.removeEventListener('visibilitychange', due)
     }
-  }, [finish, key, timer])
+  }, [finish, latestTimer, timer])
 
   const savedResult = timer?.result?.id
   useEffect(() => {
     if (!savedResult) return
     const retry = () => {
-      const stored = readTimer(key)
+      const stored = latestTimer()
       if (stored?.result?.id === savedResult) void finish(stored, stored.result.outcome)
     }
     window.addEventListener('online', retry)
     return () => window.removeEventListener('online', retry)
-  }, [finish, key, savedResult])
+  }, [finish, latestTimer, savedResult])
 
   useEffect(() => {
-    const stored = readTimer(key)
+    const stored = latestTimer()
     if (stored?.result) void finish(stored, stored.result.outcome)
     // Reconcile an interrupted save on mount. A rejected save waits for Retry or reconnect.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const start = useCallback((mode: 'work' | 'break', task?: Task, subject?: string) => {
-    const existing = readTimer(key)
+    const existing = latestTimer()
     if (existing) {
       setTimer(existing)
       setRestoring(true)
@@ -160,7 +167,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
       setExpandedRoute(pathname)
       toast(mode === 'work' ? 'Focus started' : 'Break started')
     } else setExpandedRoute(pathname)
-  }, [key, pathname, persist, toast, zone])
+  }, [latestTimer, pathname, persist, toast, zone])
 
   function minimize() {
     focusDock.current = true
@@ -169,7 +176,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
   }
 
   function toggle() {
-    const current = readTimer(key)
+    const current = latestTimer()
     if (!current || current.result) return
     const now = Date.now()
     if (current.deadline !== null && current.deadline <= now) { void finish(current, 'complete'); return }
@@ -191,7 +198,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
           {confirmEnd && !timer.result && <div className="momentum-actions">
             <button type="button" className="momentum-action" onClick={() => { void finish(timer, 'early') }}>Save elapsed time</button>
             <button type="button" className="btn" onClick={() => {
-              const stored = readTimer(key)
+              const stored = latestTimer()
               if (stored?.id !== timer.id || stored.result) {
                 setTimer(stored)
                 minimize()

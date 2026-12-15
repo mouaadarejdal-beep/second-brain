@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useData } from '../../data/data-context'
 import { useAlarm } from './alarm-context'
 import { androidAlarm, WakeAlarm } from './native-alarm'
 import type { AlarmPermission, AlarmStatus } from './native-alarm'
@@ -12,8 +13,9 @@ export function AlarmControls({ time, onChange, pending, onArm, canCancel }: {
   time: string; onChange: (time: string) => void; pending: boolean; onArm?: () => void; canCancel: boolean
 }) {
   const { capabilities, error, refresh, cancel } = useAlarm()
+  const { mode } = useData()
   const [failure, setFailure] = useState('')
-  if (!androidAlarm) return null
+  if (!androidAlarm || mode === 'demo') return null
   const permissions: { key: AlarmPermission; label: string }[] = [
     { key: 'exact', label: 'Allow exact alarms' },
     { key: 'notifications', label: 'Allow notifications' },
